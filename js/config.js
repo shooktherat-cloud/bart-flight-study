@@ -1,0 +1,75 @@
+/*
+ * 实验与部署配置
+ * ------------------------------------------------------------------
+ * 正式收集前至少检查以下几处：
+ * 1) backend: 'local'（本地预览，不上传） / 'supabase'（推荐，无需服务器）
+ * 2) supabase.url、supabase.anonKey（只填 anon public key，绝不要填 service_role key）
+ * 3) consent.contact、consent.ethicsApproval
+ * 4) js/ppq-items.js 中 26 道 PPQ 题目与计分规则
+ */
+window.APP_CONFIG = {
+  appVersion: '1.1.0',
+
+  // 'local' | 'supabase' | 'custom'
+  backend: 'local',
+
+  supabase: {
+    url: '',          // 形如 https://xxxxx.supabase.co（末尾不要加 /）
+    anonKey: '',      // Project Settings -> API Keys -> anon public key
+    table: 'bart_responses'
+  },
+
+  // backend 为 'custom' 时使用：向此地址 POST 完整 session JSON
+  customEndpoint: '',
+
+  subjectId: {
+    // 可用链接参数 ?id=FLT-2026-001 指定编号；不指定时自动生成匿名编号
+    param: 'id',
+    prefix: 'FLT',
+    // 本设备已提交后是否阻止再次进入正式任务（正式收集建议保持 true）
+    blockRepeatedCompletion: true
+  },
+
+  consent: {
+    program: '飞行技术专业本科毕业论文研究',
+    contact: '【请填写研究者姓名与联系方式】',
+    ethicsApproval: '', // 如无可留空；有则填写审批号
+    // 请按实际部署如实修改；如使用 Supabase 等境外服务，建议说明数据可能存储于境外
+    storageNotice: '数据将保存在受密码保护的云端数据库中，仅研究团队可访问，并仅用于本研究分析。'
+  },
+
+  demographics: {
+    ageMin: 16,
+    ageMax: 60
+  },
+
+  ppq: {
+    // 若 js/ppq-items.js 中出现占位题项，true 会在正式模式下阻止进入量表，防止误收集
+    strictItems: true,
+    perPage: 6,
+    maxOption: 7,
+    optionLabels: ['完全不符合', '不符合', '有点不符合', '说不清', '有点符合', '比较符合', '完全符合']
+  },
+
+  bart: {
+    rounds: 30,
+    practiceRounds: 2,
+    // 固定练习阈值，让被试有机会体验“收下”与“爆炸”；练习不计分
+    practiceThresholds: [5, 2],
+    maxPumps: 64,
+    // 爆炸点 T 由生存函数 S(k)=exp(-(k/λ)^β) 反推，β>1 表示风险随充气递增
+    weibullShape: 1.5,
+    weibullScale: 25
+  },
+
+  flightHoursOptions: [
+    { value: '0', label: '0 小时（尚未飞行）' },
+    { value: '1-50', label: '1–50 小时' },
+    { value: '51-100', label: '51–100 小时' },
+    { value: '101-200', label: '101–200 小时' },
+    { value: '201-500', label: '201–500 小时' },
+    { value: '501-1000', label: '501–1000 小时' },
+    { value: '1001+', label: '1001 小时及以上' },
+    { value: 'unknown', label: '不清楚' }
+  ]
+};
