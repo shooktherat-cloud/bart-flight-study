@@ -32,10 +32,10 @@ window.APP_CONFIG = {
 
   consent: {
     program: '飞行技术专业本科毕业论文研究',
-    contact: '【请填写研究者姓名与联系方式】',
+    contact: 'shook.the.rat@gmail.com',
     ethicsApproval: '', // 如无可留空；有则填写审批号
     // 请按实际部署如实修改；如使用 Supabase 等境外服务，建议说明数据可能存储于境外
-    storageNotice: '数据将保存在受密码保护的云端数据库中，仅研究团队可访问，并仅用于本研究分析。'
+    storageNotice: '数据将保存在受密码保护的云端数据库中，仅研究团队可访问，并仅用于本研究分析。若使用境外云服务，数据可能存储于境外。'
   },
 
   demographics: {
