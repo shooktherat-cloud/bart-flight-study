@@ -11,11 +11,11 @@ window.APP_CONFIG = {
   appVersion: '1.1.0',
 
   // 'local' | 'supabase' | 'custom'
-  backend: 'local',
+  backend: 'supabase',
 
   supabase: {
-    url: '',          // 形如 https://xxxxx.supabase.co（末尾不要加 /）
-    anonKey: '',      // Project Settings -> API Keys -> anon public key
+    url: 'https://bnvgddnbszcewwzlwvgo.supabase.co', // Supabase 项目 URL（末尾不要加 /）
+    anonKey: 'sb_publishable_-hOVNNLwfGCDXlaqvQ_eXA_vJgy8uyL', // 公开的 publishable/anon key，不是 secret
     table: 'bart_responses'
   },
 
