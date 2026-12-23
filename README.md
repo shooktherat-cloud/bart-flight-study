@@ -16,7 +16,7 @@
 
 ## 技术说明
 
-前端使用 HTML/CSS/JavaScript 编写，托管于 GitHub Pages；数据通过 Supabase 匿名保存。PPQ 与 BART 的题目、参数和计分规则仅用于本研究。
+前端使用 HTML/CSS/JavaScript 编写，托管于 GitHub Pages；正式数据收集将使用 Supabase 匿名保存。当前线上版本为流程演示。PPQ 与 BART 的题目、参数和计分规则仅用于本研究。
 
 - 研究联系方式：shook.the.rat@gmail.com
 - 量表题目版权归原作者及出版方所有，使用或引用请遵循其要求。
