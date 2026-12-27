@@ -51,17 +51,17 @@ function rng() {
 }
 const samples = [];
 for (let i = 0; i < 100000; i += 1) {
-  const value = core.sampleUniformThreshold(rng, 128);
-  assert(Number.isInteger(value) && value >= 1 && value <= 128, '阈值必须在 1..128');
+  const value = core.sampleUniformThreshold(rng, 32);
+  assert(Number.isInteger(value) && value >= 1 && value <= 32, '阈值必须在 1..32');
   samples.push(value);
 }
 const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length;
-assert(mean > 63.5 && mean < 65.5, `平均阈值应接近 64.5，实际 ${mean}`);
-assert(samples.every((value) => value <= 128));
+assert(mean > 15.8 && mean < 17.2, `平均阈值应接近 16.5，实际 ${mean}`);
+assert(samples.every((value) => value <= 32));
 
 // 边界 rng
-assert.strictEqual(core.sampleUniformThreshold(() => 0, 128), 1);
-assert.strictEqual(core.sampleUniformThreshold(() => 1, 128), 128);
+assert.strictEqual(core.sampleUniformThreshold(() => 0, 32), 1);
+assert.strictEqual(core.sampleUniformThreshold(() => 1, 32), 32);
 
 // ---- 汇总 ----
 const trials = [
@@ -126,16 +126,13 @@ const session = {
   startedAt: '2026-01-01T00:00:00.000Z',
   finishedAt: '2026-01-01T00:10:00.000Z',
   durationMs: 600000,
-  protocolVersion: 'V1.0-20261227',
-  appVersion: '2.0.3',
-  consent: { version: '2.0' },
+  protocolVersion: 'V1.1-20261227',
+  appVersion: '2.1.0',
+  consent: { version: '2.3' },
   demographics: {
     age: 20,
     gender: '女',
-    flightHours: 23.5,
-    soloHours: 5,
-    trainingStage: '私照训练阶段',
-    simulatorExperience: '有'
+    flightHours: '26-50'
   },
   ppq: {
     total: score.total,
@@ -148,11 +145,12 @@ assert.strictEqual(row.session_id, 's-1');
 assert.strictEqual(row.subject_id, 'FLT-1');
 assert.strictEqual(row.age, 20);
 assert.strictEqual(row.gender, '女');
-assert.strictEqual(row.flight_hours, 23.5);
-assert.strictEqual(row.solo_hours, 5);
-assert.strictEqual(row.training_stage, '私照训练阶段');
-assert.strictEqual(row.simulator_experience, '有');
-assert.strictEqual(row.protocol_version, 'V1.0-20261227');
+assert.strictEqual(row.flight_hours_band, '26-50');
+assert.strictEqual(row.protocol_version, 'V1.1-20261227');
+assert.strictEqual(row.app_version, '2.1.0');
+assert.strictEqual(row.training_stage, undefined);
+assert.strictEqual(row.solo_hours, undefined);
+assert.strictEqual(row.simulator_experience, undefined);
 assert.strictEqual(row.ppq_total, score.total);
 assert.strictEqual(row.total_score, 12);
 assert.strictEqual(row.mean_pumps, 5.3333);

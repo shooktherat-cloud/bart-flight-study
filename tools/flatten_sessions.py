@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""把 Supabase 导出的 bart_responses_v2 表整理成分析用的 CSV。
+"""把 Supabase 导出的 bart_responses_v3 表整理成分析用的 CSV。
 
 用法：
-    python flatten_sessions.py --input bart_responses_v2.csv --out dir
-    python flatten_sessions.py --input bart_responses_v2.json --out dir
+    python flatten_sessions.py --input bart_responses_v3.csv --out dir
+    python flatten_sessions.py --input bart_responses_v3.json --out dir
 
 输入：Supabase 表编辑器导出的 CSV（必须含 raw_session 列），或同内容的 JSON 数组。
 输出：
@@ -84,11 +84,8 @@ def build_tables(df: pd.DataFrame):
                 "app_version": raw.get("appVersion"),
                 "age": first_value(demographics.get("age"), row.get("age")),
                 "gender": first_value(demographics.get("gender"), row.get("gender")),
-                "flight_hours": first_value(demographics.get("flightHours"), row.get("flight_hours")),
-                "solo_hours": first_value(demographics.get("soloHours"), row.get("solo_hours")),
-                "training_stage": first_value(demographics.get("trainingStage"), row.get("training_stage")),
-                "simulator_experience": first_value(
-                    demographics.get("simulatorExperience"), row.get("simulator_experience")
+                "flight_hours_band": first_value(
+                    demographics.get("flightHours"), row.get("flight_hours_band")
                 ),
                 "ppq_total": first_value(ppq.get("total"), row.get("ppq_total")),
                 "ppq_mean": ppq.get("mean"),
@@ -235,7 +232,7 @@ def main():
 
     df = load_table(input_path)
     if "raw_session" not in df.columns:
-        raise SystemExit("输入表缺少 raw_session 列。请从 Supabase 的 bart_responses_v2 表导出。")
+        raise SystemExit("输入表缺少 raw_session 列。请从 Supabase 的 bart_responses_v3 表导出。")
 
     sessions, trials, items = build_tables(df)
     sessions.to_csv(output_dir / "sessions.csv", index=False, encoding="utf-8-sig")

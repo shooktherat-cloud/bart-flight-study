@@ -42,10 +42,7 @@
     demographics: {
       age: null,
       gender: '',
-      flightHours: null,
-      soloHours: null,
-      trainingStage: '',
-      simulatorExperience: ''
+      flightHours: ''
     },
     ppqResponses: {},
     ppqPage: 0,
@@ -349,10 +346,10 @@
         '<div class="eyebrow">知情同意</div>' +
         '<h1>心理资本与一般风险承担行为研究</h1>' +
         '<p class="lead">' + escapeHtml(consent.program) + '</p>' +
-        '<p class="lead">你好！这是一项关于飞行技术专业学生在风险情境中决策特点的毕业论文研究。在开始前，请阅读以下信息。</p>' +
+        '<p class="lead">你好！这是一项关于飞行技术专业学生一般风险承担行为的毕业论文研究。在开始前，请阅读以下信息。</p>' +
         '<ul class="plain-list">' +
           '<li><strong>研究流程：</strong>先完成一份心理资本问卷（26 题），再完成气球模拟风险任务（BART）。全过程约 10–15 分钟。</li>' +
-          '<li><strong>数据内容：</strong>年龄、性别（选填）、累计飞行小时、单飞小时（选填）、当前训练阶段、模拟机训练经历（选填）、问卷作答、任务中的充气与停止选择及反应时，以及浏览器类型、屏幕尺寸等基础技术信息。不收集姓名、学号、手机号等直接身份信息。</li>' +
+          '<li><strong>数据内容：</strong>年龄、性别、累计飞行小时区间、问卷作答、任务中的充气与停止选择及反应时，以及浏览器类型、屏幕尺寸等基础技术信息。不收集姓名、学号、手机号等直接身份信息。</li>' +
           '<li><strong>匿名与保密：</strong>作答以匿名编号保存。' + escapeHtml(consent.storageNotice || '') + '</li>' +
           '<li><strong>自愿参与：</strong>你可以随时关闭页面退出，不会产生任何不利影响。若在完成前关闭或刷新页面，本次会话将中止；系统可能保留已完成的正式轮次记录，仅用于数据完整性检查和无效数据处理，不纳入完整样本分析。</li>' +
           '<li><strong>报酬说明：</strong>本任务没有真实金钱报酬；任务中的得分仅作为行为记录，不影响你的课程成绩。</li>' +
@@ -385,56 +382,41 @@
   /* ---------------- 基本信息 ---------------- */
 
   function renderDemographics() {
-    function selectHtml(id, name, options, current, required) {
-      return '<select class="text-input" id="' + id + '" name="' + name + '"' +
-        (required ? ' required' : '') + '>' +
-        (options || []).map(function (option) {
-          var selected = String(current == null ? '' : current) === String(option.value);
-          return '<option value="' + escapeHtml(option.value) + '"' +
-            (selected ? ' selected' : '') + '>' + escapeHtml(option.label) + '</option>';
-        }).join('') +
-      '</select>';
-    }
-
     var demographics = state.demographics;
+    function radioCards(name, options, current, label) {
+      return '<div class="option-grid" role="radiogroup" aria-label="' + escapeHtml(label) + '">' +
+        (options || []).map(function (option) {
+          var checked = String(current == null ? '' : current) === String(option.value);
+          return '<label class="option-card">' +
+            '<input type="radio" name="' + name + '" value="' + escapeHtml(option.value) + '"' +
+              (checked ? ' checked' : '') + '>' +
+            '<span class="option-text">' + escapeHtml(option.label) + '</span>' +
+          '</label>';
+        }).join('') +
+      '</div>';
+    }
 
     screenEl.innerHTML =
       '<section class="screen-section"><div class="card card-narrow">' +
         '<div class="eyebrow">基本信息</div>' +
         '<h1>请填写基本信息</h1>' +
-        '<p class="lead">这些信息用于统计描述和分析，不会用于识别你的个人身份。带“选填”的可以留空或不填写。</p>' +
+        '<p class="lead">这些信息用于统计描述和分析，不会用于识别你的个人身份。</p>' +
         '<form id="demographicsForm" novalidate>' +
           '<div class="field">' +
-            '<label class="field-label" for="ageInput">年龄（岁，必填）</label>' +
+            '<label class="field-label" for="ageInput">年龄（岁）</label>' +
             '<div class="field-hint">请填写整数年龄。</div>' +
             '<input class="text-input age-input" id="ageInput" name="age" type="number" inputmode="numeric" min="' +
               escapeHtml(CFG.demographics.ageMin) + '" max="' + escapeHtml(CFG.demographics.ageMax) + '" step="1" ' +
               (demographics.age == null ? '' : 'value="' + escapeHtml(demographics.age) + '"') + '>' +
           '</div>' +
           '<div class="field">' +
-            '<label class="field-label" for="genderSelect">性别（选填）</label>' +
-            selectHtml('genderSelect', 'gender', CFG.genderOptions, demographics.gender, false) +
+            '<div class="field-label">性别</div>' +
+            radioCards('gender', CFG.genderOptions, demographics.gender, '性别') +
           '</div>' +
           '<div class="field">' +
-            '<label class="field-label" for="flightHoursInput">累计飞行小时（必填）</label>' +
-            '<div class="field-hint">请填写精确数值，可填 0；例如 0、35 或 120.5。不要填写区间。</div>' +
-            '<input class="text-input" id="flightHoursInput" name="flightHours" type="number" inputmode="decimal" min="0" max="60000" step="0.1" ' +
-              (demographics.flightHours == null ? '' : 'value="' + escapeHtml(demographics.flightHours) + '"') + '>' +
-          '</div>' +
-          '<div class="field">' +
-            '<label class="field-label" for="soloHoursInput">单飞小时（选填）</label>' +
-            '<div class="field-hint">请填写精确数值；不清楚可以留空。</div>' +
-            '<input class="text-input" id="soloHoursInput" name="soloHours" type="number" inputmode="decimal" min="0" max="60000" step="0.1" ' +
-              (demographics.soloHours == null ? '' : 'value="' + escapeHtml(demographics.soloHours) + '"') + '>' +
-          '</div>' +
-          '<div class="field">' +
-            '<label class="field-label" for="trainingStageSelect">当前训练阶段（必填）</label>' +
-            '<div class="field-hint">请选择最符合当前情况的阶段。</div>' +
-            selectHtml('trainingStageSelect', 'trainingStage', CFG.trainingStages, demographics.trainingStage, true) +
-          '</div>' +
-          '<div class="field">' +
-            '<label class="field-label" for="simulatorExperienceSelect">相关模拟机训练经历（选填）</label>' +
-            selectHtml('simulatorExperienceSelect', 'simulatorExperience', CFG.simulatorExperienceOptions, demographics.simulatorExperience, false) +
+            '<div class="field-label">累计飞行小时</div>' +
+            '<div class="field-hint">请选择最接近的区间。</div>' +
+            radioCards('flightHours', CFG.flightHoursOptions, demographics.flightHours, '累计飞行小时') +
           '</div>' +
           '<div class="field-error" id="demographicsError" role="alert" hidden></div>' +
           '<div class="btn-row">' +
@@ -445,30 +427,22 @@
 
     var form = document.getElementById('demographicsForm');
     var ageInput = document.getElementById('ageInput');
-    var flightInput = document.getElementById('flightHoursInput');
-    var soloInput = document.getElementById('soloHoursInput');
-    var stageSelect = document.getElementById('trainingStageSelect');
     var errorEl = document.getElementById('demographicsError');
 
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       var rawAge = String(ageInput.value || '').trim();
       var age = Number(rawAge);
-      var rawFlight = String(flightInput.value || '').trim();
-      var flightHours = Number(rawFlight);
-      var rawSolo = String(soloInput.value || '').trim();
-      var soloHours = rawSolo === '' ? null : Number(rawSolo);
-      var trainingStage = stageSelect.value || '';
+      var genderInput = form.querySelector('input[name="gender"]:checked');
+      var hoursInput = form.querySelector('input[name="flightHours"]:checked');
       var message = '';
 
       if (!rawAge || !Number.isInteger(age) || age < CFG.demographics.ageMin || age > CFG.demographics.ageMax) {
         message = '请输入 ' + CFG.demographics.ageMin + '–' + CFG.demographics.ageMax + ' 之间的整数年龄。';
-      } else if (!rawFlight || !Number.isFinite(flightHours) || flightHours < 0 || flightHours > 60000) {
-        message = '请填写 0–60000 之间的累计飞行小时数（可填 0，支持小数）。';
-      } else if (rawSolo !== '' && (!Number.isFinite(soloHours) || soloHours < 0 || soloHours > 60000)) {
-        message = '单飞小时请填写 0–60000 之间的数值，或留空。';
-      } else if (!trainingStage) {
-        message = '请选择当前训练阶段。';
+      } else if (!genderInput) {
+        message = '请选择性别。';
+      } else if (!hoursInput) {
+        message = '请选择累计飞行小时区间。';
       }
 
       if (message) {
@@ -476,20 +450,13 @@
         errorEl.hidden = false;
         if (!rawAge || !Number.isInteger(age) || age < CFG.demographics.ageMin || age > CFG.demographics.ageMax) {
           ageInput.focus();
-        } else if (!rawFlight || !Number.isFinite(flightHours) || flightHours < 0 || flightHours > 60000) {
-          flightInput.focus();
-        } else if (!trainingStage) {
-          stageSelect.focus();
         }
         return;
       }
 
       state.demographics.age = age;
-      state.demographics.gender = document.getElementById('genderSelect').value || '';
-      state.demographics.flightHours = flightHours;
-      state.demographics.soloHours = soloHours;
-      state.demographics.trainingStage = trainingStage;
-      state.demographics.simulatorExperience = document.getElementById('simulatorExperienceSelect').value || '';
+      state.demographics.gender = genderInput.value;
+      state.demographics.flightHours = hoursInput.value;
       state.ppqPage = 0;
       state.stage = 'ppqIntro';
       render();
@@ -1088,12 +1055,12 @@
     var summary = CORE.summarizeTrials(state.trials);
     var failed = [];
     if (state.demographics.age == null) failed.push('age');
-    if (state.demographics.flightHours == null || !Number.isFinite(state.demographics.flightHours)) failed.push('flightHours');
-    if (!state.demographics.trainingStage) failed.push('trainingStage');
+    if (!state.demographics.gender) failed.push('gender');
+    if (!state.demographics.flightHours) failed.push('flightHours');
     if (!state.ppqScore) failed.push('ppq');
 
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       appVersion: CFG.appVersion,
       protocolVersion: CFG.protocolVersion,
       sessionId: state.sessionId,
@@ -1109,10 +1076,7 @@
       demographics: {
         age: state.demographics.age,
         gender: state.demographics.gender || null,
-        flightHours: state.demographics.flightHours,
-        soloHours: state.demographics.soloHours,
-        trainingStage: state.demographics.trainingStage || null,
-        simulatorExperience: state.demographics.simulatorExperience || null
+        flightHours: state.demographics.flightHours
       },
       ppq: {
         instrument: 'PPQ',

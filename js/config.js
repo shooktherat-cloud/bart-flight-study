@@ -8,8 +8,8 @@
  * 4) js/ppq-items.js 中 26 道 PPQ 题目与计分规则
  */
 window.APP_CONFIG = {
-  appVersion: '2.0.3',
-  protocolVersion: 'V1.0-20261227',
+  appVersion: '2.1.0',
+  protocolVersion: 'V1.1-20261227',
 
   // 'local' | 'supabase' | 'custom'
   backend: 'supabase',
@@ -17,7 +17,7 @@ window.APP_CONFIG = {
   supabase: {
     url: 'https://bnvgddnbszcewwzlwvgo.supabase.co', // Supabase 项目 URL（末尾不要加 /）
     anonKey: 'sb_publishable_-hOVNNLwfGCDXlaqvQ_eXA_vJgy8uyL', // 公开的 publishable/anon key，不是 secret
-    table: 'bart_responses_v2',
+    table: 'bart_responses_v3',
     trialsTable: 'bart_trials',
     thresholdRpc: 'bart_draw_thresholds'
   },
@@ -34,7 +34,7 @@ window.APP_CONFIG = {
   },
 
   consent: {
-    version: '2.2',
+    version: '2.3',
     program: '飞行技术专业本科毕业论文研究',
     contact: 'shook.the.rat@gmail.com',
     ethicsApproval: '', // 如无可留空；有则填写审批号
@@ -59,36 +59,24 @@ window.APP_CONFIG = {
     practiceRounds: 2,
     // 固定练习阈值，让被试有机会体验“收下”与“爆炸”；练习不计分
     practiceThresholds: [5, 2],
-    maxPumps: 128,
+    maxPumps: 32,
     thresholdMin: 1,
     // 正式任务的 30 个阈值由 Supabase RPC 在服务器端均匀抽取并保存
     thresholdDistribution: 'uniform'
   },
 
   genderOptions: [
-    { value: '', label: '不填写' },
     { value: '男', label: '男' },
     { value: '女', label: '女' },
-    { value: '其他', label: '其他' },
     { value: '不愿透露', label: '不愿透露' }
   ],
 
-  // 有序的训练阶段选项；如学校使用“初教机/中教机/高教机”等名称，可在此处调整。
-  trainingStages: [
-    { value: '', label: '请选择' },
-    { value: '尚未开始飞行训练', label: '尚未开始飞行训练（含理论学习）' },
-    { value: '私照训练阶段', label: '私用驾驶员执照（PPL）训练阶段' },
-    { value: '仪表等级训练阶段', label: '仪表等级训练阶段' },
-    { value: '商照训练阶段', label: '商用驾驶员执照（CPL）训练阶段' },
-    { value: '多发或高性能训练阶段', label: '多发或高性能训练阶段' },
-    { value: '已完成飞行训练', label: '已完成飞行训练' },
-    { value: '不清楚', label: '不清楚' }
-  ],
-
-  simulatorExperienceOptions: [
-    { value: '', label: '不填写' },
-    { value: '有', label: '有' },
-    { value: '无', label: '无' },
-    { value: '不确定', label: '不确定' }
+  flightHoursOptions: [
+    { value: '0', label: '0 小时' },
+    { value: '1-10', label: '1–10 小时' },
+    { value: '11-25', label: '11–25 小时' },
+    { value: '26-50', label: '26–50 小时' },
+    { value: '51-100', label: '51–100 小时' },
+    { value: '100+', label: '100 小时以上' }
   ]
 };

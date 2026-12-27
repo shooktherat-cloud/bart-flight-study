@@ -73,7 +73,7 @@ function startMockServer(projectDirectory, posts, trialLogs, rpcBodies) {
           }
           rpcBodies.push({ headers: request.headers, body });
           const rounds = Number(body.p_rounds) || 30;
-          const maxPumps = Number(body.p_max_pumps) || 128;
+          const maxPumps = Number(body.p_max_pumps) || 32;
           const rows = Array.from({ length: rounds }, (_, index) => ({
             trial_number: index + 1,
             threshold: maxPumps // 测试中使用固定高阈值，确保 3 次充气后能成功收取
@@ -104,7 +104,7 @@ function startMockServer(projectDirectory, posts, trialLogs, rpcBodies) {
         return;
       }
 
-      if (request.method === 'POST' && url.pathname === '/rest/v1/bart_responses_v2') {
+      if (request.method === 'POST' && url.pathname === '/rest/v1/bart_responses_v3') {
         const chunks = [];
         request.on('data', (chunk) => chunks.push(chunk));
         request.on('end', () => {
@@ -318,8 +318,8 @@ async function main() {
     await evaluate(`(() => {
       const age = document.getElementById('ageInput');
       age.value = '22';
-      document.getElementById('flightHoursInput').value = '0';
-      document.getElementById('trainingStageSelect').value = '尚未开始飞行训练';
+      document.querySelector('input[name="gender"][value="男"]').click();
+      document.querySelector('input[name="flightHours"][value="0"]').click();
       document.getElementById('demographicsForm').requestSubmit();
     })()`);
     await waitFor("!!document.getElementById('ppqStart')", '量表说明页');
@@ -393,9 +393,10 @@ async function main() {
     assert(String(post.headers['content-type']).startsWith('application/json'));
     assert.strictEqual(post.body.subject_id, 'FORMAL-TEST-001');
     assert.strictEqual(post.body.age, 22);
-    assert.strictEqual(post.body.flight_hours, 0);
-    assert.strictEqual(post.body.protocol_version, 'V1.0-20261227');
-    assert.strictEqual(post.body.training_stage, '尚未开始飞行训练');
+    assert.strictEqual(post.body.gender, '男');
+    assert.strictEqual(post.body.flight_hours_band, '0');
+    assert.strictEqual(post.body.protocol_version, 'V1.1-20261227');
+    assert.strictEqual(post.body.training_stage, undefined);
     assert.strictEqual(post.body.ppq_total, 104);
     assert.strictEqual(post.body.raw_session.bart.trials.length, 32);
     assert.strictEqual(post.body.raw_session.bart.trials.filter((trial) => trial.phase === 'test').length, 30);
@@ -403,15 +404,15 @@ async function main() {
     assert.strictEqual(post.body.adjusted_mean_pumps, 3, '测试中每轮均充气 3 次后成功收取');
     assert.strictEqual(post.body.cashout_count, 30);
     assert.strictEqual(post.body.raw_session.bart.config.distribution, 'uniform');
-    assert.strictEqual(post.body.raw_session.bart.config.maxPumps, 128);
+    assert.strictEqual(post.body.raw_session.bart.config.maxPumps, 32);
     assert.strictEqual(post.body.raw_session.bart.config.thresholdSource, 'supabase_rpc');
     assert.strictEqual(rpcBodies[0].body.p_session_id, post.body.session_id);
     assert.strictEqual(rpcBodies[0].body.p_subject_id, 'FORMAL-TEST-001');
-    assert.strictEqual(rpcBodies[0].body.p_max_pumps, 128);
+    assert.strictEqual(rpcBodies[0].body.p_max_pumps, 32);
     assert.strictEqual(rpcBodies[0].body.p_rounds, 30);
     assert(trialLogs.every((entry) => entry.body.session_id === post.body.session_id));
     assert(trialLogs.every((entry) => entry.body.trial_number >= 1 && entry.body.trial_number <= 30));
-    assert(trialLogs.every((entry) => entry.body.threshold === 128));
+    assert(trialLogs.every((entry) => entry.body.threshold === 32));
 
     // 已完成后同一 id 重新打开，应允许重新开始（不限制重复测试）
     await cdp.send('Page.reload', { ignoreCache: true });
