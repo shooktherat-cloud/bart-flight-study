@@ -347,11 +347,11 @@
       '<section class="screen-section"><div class="card">' +
         localBanner(placeholderPpq ? '当前 PPQ 题目仍是占位文本，仅用于查看流程。' : '') +
         '<div class="eyebrow">知情同意</div>' +
-        '<h1>飞行情境风险决策研究</h1>' +
+        '<h1>心理资本与一般风险承担行为研究</h1>' +
         '<p class="lead">' + escapeHtml(consent.program) + '</p>' +
         '<p class="lead">你好！这是一项关于飞行技术专业学生在风险情境中决策特点的毕业论文研究。在开始前，请阅读以下信息。</p>' +
         '<ul class="plain-list">' +
-          '<li><strong>研究流程：</strong>先完成一份心理资本问卷（26 题），再完成气球风险决策任务。全过程约 10–15 分钟。</li>' +
+          '<li><strong>研究流程：</strong>先完成一份心理资本问卷（26 题），再完成气球模拟风险任务（BART）。全过程约 10–15 分钟。</li>' +
           '<li><strong>数据内容：</strong>年龄、性别（选填）、累计飞行小时、单飞小时（选填）、当前训练阶段、模拟机训练经历（选填）、问卷作答、任务中的充气与停止选择及反应时，以及浏览器类型、屏幕尺寸等基础技术信息。不收集姓名、学号、手机号等直接身份信息。</li>' +
           '<li><strong>匿名与保密：</strong>作答以匿名编号保存。' + escapeHtml(consent.storageNotice || '') + '</li>' +
           '<li><strong>自愿参与：</strong>你可以随时关闭页面退出，不会产生任何不利影响。若在完成前关闭或刷新页面，本次会话将中止；系统可能保留已完成的正式轮次记录，仅用于数据完整性检查和无效数据处理，不纳入完整样本分析。</li>' +
@@ -782,7 +782,7 @@
   function renderTaskIntro() {
     screenEl.innerHTML =
       '<section class="screen-section"><div class="card card-narrow">' +
-        '<div class="eyebrow">气球风险决策任务</div>' +
+        '<div class="eyebrow">气球模拟风险任务（BART）</div>' +
         '<h1>接下来是一个气球任务</h1>' +
         '<p class="lead">你会看到一系列气球。每个气球都有一个隐藏的爆炸点，你在充气时看不到它。</p>' +
         '<ul class="plain-list">' +

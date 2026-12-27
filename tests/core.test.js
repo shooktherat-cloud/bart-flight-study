@@ -127,7 +127,7 @@ const session = {
   finishedAt: '2026-01-01T00:10:00.000Z',
   durationMs: 600000,
   protocolVersion: 'V1.0-20261227',
-  appVersion: '2.0.2',
+  appVersion: '2.0.3',
   consent: { version: '2.0' },
   demographics: {
     age: 20,
