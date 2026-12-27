@@ -413,9 +413,14 @@ async function main() {
     assert(trialLogs.every((entry) => entry.body.trial_number >= 1 && entry.body.trial_number <= 30));
     assert(trialLogs.every((entry) => entry.body.threshold === 128));
 
-    // 已完成后同一 id 重新打开，应被拦截
+    // 已完成后同一 id 重新打开，应允许重新开始（不限制重复测试）
     await cdp.send('Page.reload', { ignoreCache: true });
-    await waitFor("document.body.innerText.includes('本设备已经完成过本任务')", '重复提交拦截页');
+    await waitFor("!!document.getElementById('consentCheck')", '重复参与应回到知情同意页');
+    assert.strictEqual(
+      await evaluate("document.body.innerText.includes('本设备已经完成过本任务')"),
+      false,
+      '不应显示重复提交拦截页'
+    );
     assert.deepStrictEqual(consoleErrors, [], '页面不应有脚本错误：' + consoleErrors.join('\n'));
 
     // 换一个新 id 应允许新一轮（同一个设备内）
@@ -423,7 +428,7 @@ async function main() {
     await waitFor("!!document.getElementById('consentCheck')", '新编号知情同意页');
 
     console.log('正式模式模拟测试全部通过');
-    console.log('POST 头与数据形状正确，重复提交拦截生效');
+    console.log('POST 头与数据形状正确，允许重复测试');
   } finally {
     if (cdp && cdp.ws) {
       try { cdp.ws.close(); } catch (error) { /* ignore */ }

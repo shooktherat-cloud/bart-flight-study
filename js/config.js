@@ -8,7 +8,7 @@
  * 4) js/ppq-items.js 中 26 道 PPQ 题目与计分规则
  */
 window.APP_CONFIG = {
-  appVersion: '2.0.1',
+  appVersion: '2.0.2',
   protocolVersion: 'V1.0-20261227',
 
   // 'local' | 'supabase' | 'custom'
@@ -29,8 +29,8 @@ window.APP_CONFIG = {
     // 可用链接参数 ?id=FLT-2026-001 指定编号；不指定时自动生成匿名编号
     param: 'id',
     prefix: 'FLT',
-    // 本设备已提交后是否阻止再次进入正式任务（正式收集建议保持 true）
-    blockRepeatedCompletion: true
+    // 按要求允许同一设备重复测试；每次进入会生成新的 session_id
+    blockRepeatedCompletion: false
   },
 
   consent: {
