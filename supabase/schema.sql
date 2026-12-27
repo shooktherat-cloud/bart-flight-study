@@ -7,9 +7,9 @@
 --      最终分析仍以 bart_responses_v3.raw_session 中完整的 trials 为准）。
 --   3) 正式任务的 30 个爆炸阈值由 RPC bart_draw_thresholds 在服务器端从 1..32
 --      独立、均匀抽取，保存于 bart_thresholds。
---   4) 旧版已清空并弃用，结构暂时保留、不再写入：
---      - bart_responses：旧版 V0.1（64 上限 / Weibull）记录；
---      - bart_responses_v2：旧版 V1.0（128 上限 / 精确飞行小时 / 训练阶段）记录。
+--   4) 旧版已弃用并删除；本文件不会创建它们：
+--      - bart_responses：旧版 V0.1（64 上限 / Weibull）；
+--      - bart_responses_v2：旧版 V1.0（128 上限 / 精确飞行小时 / 训练阶段）。
 --   5) anon 角色只能 INSERT 到主表和逐轮表、只能执行阈值 RPC；不能读取任何表。
 
 create extension if not exists pgcrypto;
