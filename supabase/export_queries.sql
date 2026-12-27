@@ -54,7 +54,7 @@ select
   (t.elem->>'earnedPoints')::int as earned_points,
   (t.elem->>'countedInTotal')::boolean as counted_in_total,
   (t.elem->>'durationMs')::int as duration_ms,
-  (t.elem->>'pumpTimesMs'->>0)::int as first_pump_ms
+  (t.elem->'pumpTimesMs'->>0)::int as first_pump_ms
 from public.bart_responses_v3 r
 cross join lateral jsonb_array_elements(r.raw_session->'bart'->'trials')
   with ordinality as t(elem, ord)
