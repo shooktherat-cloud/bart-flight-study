@@ -7,7 +7,7 @@
 --      最终分析仍以 bart_responses_v3.raw_session 中完整的 trials 为准）。
 --   3) 正式任务的 30 个爆炸阈值由 RPC bart_draw_thresholds 在服务器端从 1..32
 --      独立、均匀抽取，保存于 bart_thresholds。
---   4) 旧表保留，不删除、不再写入：
+--   4) 旧版已清空并弃用，结构暂时保留、不再写入：
 --      - bart_responses：旧版 V0.1（64 上限 / Weibull）记录；
 --      - bart_responses_v2：旧版 V1.0（128 上限 / 精确飞行小时 / 训练阶段）记录。
 --   5) anon 角色只能 INSERT 到主表和逐轮表、只能执行阈值 RPC；不能读取任何表。
@@ -192,15 +192,15 @@ revoke all on function public.bart_draw_thresholds(text, text, integer, integer)
 grant execute on function public.bart_draw_thresholds(text, text, integer, integer) to anon;
 
 -- ---------------------------------------------------------------------------
--- 旧表说明（保留历史记录，不删除，也不再写入）
+-- 旧表说明（已清空并弃用，结构暂时保留，不再写入）
 -- ---------------------------------------------------------------------------
 do $$
 begin
   if to_regclass('public.bart_responses') is not null then
-    execute 'comment on table public.bart_responses is ''旧版 V0.1 记录（64上限/Weibull）；保留备份，不参与 V1.1 分析''';
+    execute 'comment on table public.bart_responses is ''已弃用的旧版 V0.1 表（64上限/Weibull），已清空，不参与 V1.1 分析''';
   end if;
   if to_regclass('public.bart_responses_v2') is not null then
-    execute 'comment on table public.bart_responses_v2 is ''旧版 V1.0 记录（128上限/精确飞行小时/训练阶段）；保留备份，不参与 V1.1 分析''';
+    execute 'comment on table public.bart_responses_v2 is ''已弃用的旧版 V1.0 表（128上限/精确飞行小时/训练阶段），已清空，不参与 V1.1 分析''';
   end if;
 end $$;
 

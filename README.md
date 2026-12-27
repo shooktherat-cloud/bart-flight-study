@@ -29,10 +29,10 @@
 ## 数据表（Supabase）
 
 - `bart_responses_v3`：**当前正式主表**。每次完整提交一行，含 PPQ 和 BART 汇总及 `raw_session`。
-- `bart_trials`：正式任务每完成一轮即追加一行，用于中断/异常检查；完整分析仍以 `bart_responses_v3.raw_session` 的 trials 为准。表中含历史版本记录，按 `protocol_version` / `app_version` 区分。
-- `bart_thresholds`：服务器端生成的阈值审计表。
-- `bart_responses_v2`：旧版 V1.0（128 上限、精确飞行小时、训练阶段）记录，仅保留，不参与 V1.1 分析，也不再写入。
-- `bart_responses`：更早的旧版（64 上限、Weibull 随机）记录，仅保留，不参与 V1.1 分析，也不再写入。
+- `bart_trials`：正式任务每完成一轮即追加一行，用于中断/异常检查；完整分析仍以 `bart_responses_v3.raw_session` 的 trials 为准。旧版记录已清空。
+- `bart_thresholds`：服务器端生成的阈值审计表；旧版记录已清空。
+- `bart_responses_v2`：旧版 V1.0 表（128 上限、精确飞行小时、训练阶段），已清空并弃用，不再写入。
+- `bart_responses`：更早的旧版表（64 上限、Weibull 随机），已清空并弃用，不再写入。
 
 导出可用 `supabase/export_queries.sql`；本地整理可用 `python tools/flatten_sessions.py --input bart_responses_v3.csv --out analysis_data`。
 
