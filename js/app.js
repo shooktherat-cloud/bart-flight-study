@@ -357,7 +357,6 @@
           '<li><strong>自愿参与：</strong>你可以随时关闭页面退出，不会产生任何不利影响。若在完成前关闭或刷新页面，本次会话将中止；系统可能保留已完成的正式轮次记录，仅用于数据完整性检查和无效数据处理，不纳入完整样本分析。</li>' +
           '<li><strong>报酬说明：</strong>本任务没有真实金钱报酬；任务中的得分仅作为行为记录，不影响你的课程成绩。</li>' +
           '<li><strong>任务性质：</strong>本任务是电脑模拟，不涉及真实飞行操作。BART 测量的是一般风险承担行为，不能直接等同于实际飞行中的风险决策能力或飞行安全水平。每个气球的爆炸点是隐藏的，充气越多，爆炸风险越高。</li>' +
-          '<li><strong>参与条件：</strong>年满 18 周岁、能够独立阅读中文说明并自愿参加。</li>' +
         '</ul>' +
         '<div class="callout">如对研究有任何疑问，请联系：<strong>' + escapeHtml(consent.contact) + '</strong>' + ethicsLine + '</div>' +
         '<label class="consent-check" for="consentCheck">' +

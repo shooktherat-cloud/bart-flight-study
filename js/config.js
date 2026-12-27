@@ -8,7 +8,7 @@
  * 4) js/ppq-items.js 中 26 道 PPQ 题目与计分规则
  */
 window.APP_CONFIG = {
-  appVersion: '2.0.0',
+  appVersion: '2.0.1',
   protocolVersion: 'V1.0-20261227',
 
   // 'local' | 'supabase' | 'custom'
@@ -34,12 +34,11 @@ window.APP_CONFIG = {
   },
 
   consent: {
-    version: '2.0',
+    version: '2.1',
     program: '飞行技术专业本科毕业论文研究',
     contact: 'shook.the.rat@gmail.com',
     ethicsApproval: '', // 如无可留空；有则填写审批号
-    // 请按实际部署如实修改；如使用 Supabase 等境外服务，建议说明数据可能存储于境外
-    storageNotice: '数据将保存在受密码保护的云端数据库中，仅研究团队可访问，并仅用于本研究分析。若使用境外云服务，数据可能存储于境外。'
+    storageNotice: '数据将保存在受密码保护的云端数据库中，仅研究团队可访问，并仅用于本研究分析。'
   },
 
   demographics: {
