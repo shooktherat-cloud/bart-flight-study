@@ -1,15 +1,20 @@
-﻿-- 可直接粘贴到 Supabase SQL Editor 运行，并按结果区的下载按钮导出 CSV。
--- 三张表对应分析用的三个层级：被试 / 气球 trial / PPQ 题目。
+-- V1.0（2026-12-27）：可直接粘贴到 Supabase SQL Editor 运行，并按结果区的下载按钮导出 CSV。
+-- 分析主表：public.bart_responses_v2（旧表 bart_responses 为 64上限/Weibull 旧版记录，不纳入）。
+-- 逐轮数据的完整版本在 raw_session 里；bart_trials 只是中断/异常排查用的逐轮日志。
 
--- 1) 被试级（每次提交一行）
+-- 1) 被试级（每次完整提交一行）
 select
   subject_id,
   session_id,
   created_at,
-  started_at,
-  finished_at,
+  protocol_version,
+  app_version,
   age,
+  gender,
   flight_hours,
+  solo_hours,
+  training_stage,
+  simulator_experience,
   ppq_total,
   ppq_self_efficacy,
   ppq_hope,
@@ -19,10 +24,15 @@ select
   mean_pumps,
   adjusted_mean_pumps,
   explosion_rate,
+  explosion_count,
+  cashout_count,
+  total_successful_pumps,
+  total_explosion_attempts,
+  total_pumps_attempted,
   (raw_session->'bart'->>'taskDurationMs')::double precision / 1000 as task_duration_seconds,
-  (raw_session->'bart'->'summary'->>'explosionCount')::int as explosion_count,
-  (raw_session->'bart'->>'config') as bart_config
-from public.bart_responses
+  (raw_session->'bart'->'config') as bart_config,
+  (raw_session->'demographics') as demographics_raw
+from public.bart_responses_v2
 order by created_at;
 
 -- 2) 气球 trial 级（练习 + 正式；分析时筛选 phase = 'test'）
@@ -36,14 +46,18 @@ select
   (t.elem->>'round')::int as round,
   (t.elem->>'trialId') as trial_id,
   (t.elem->>'threshold')::int as threshold,
-  (t.elem->>'pumps')::int as pumps,
+  (t.elem->>'pumps')::int as pumps_attempted,
+  (t.elem->>'successfulPumps')::int as successful_pumps,
+  (t.elem->>'explosionAttempts')::int as explosion_attempts,
   (t.elem->>'exploded')::boolean as exploded,
   (t.elem->>'collected')::boolean as collected,
+  (t.elem->>'cashedOut')::boolean as cashed_out,
   (t.elem->>'roundScore')::int as round_score,
+  (t.elem->>'earnedPoints')::int as earned_points,
   (t.elem->>'countedInTotal')::boolean as counted_in_total,
   (t.elem->>'durationMs')::int as duration_ms,
-  (t.elem->'pumpTimesMs'->>0)::int as first_pump_ms
-from public.bart_responses r
+  (t.elem->>'pumpTimesMs'->>0)::int as first_pump_ms
+from public.bart_responses_v2 r
 cross join lateral jsonb_array_elements(r.raw_session->'bart'->'trials')
   with ordinality as t(elem, ord)
 order by r.created_at, t.ord;
@@ -58,6 +72,39 @@ select
   (m.elem->>'reverse')::boolean as reverse,
   (r.raw_session->'ppq'->'responses'->>(m.elem->>'id'))::int as raw_response,
   (r.raw_session->'ppq'->'itemScores'->>(m.elem->>'id'))::int as scored_response
-from public.bart_responses r
+from public.bart_responses_v2 r
 cross join lateral jsonb_array_elements(r.raw_session->'ppq'->'itemMap') as m(elem)
 order by r.created_at, (m.elem->>'order')::int;
+
+-- 4) 逐轮日志（用于检查中断、异常会话、重复或缺失的轮次）
+--    完整被试的最终分析优先用上面的 raw_session trials；本表可辅助核对。
+select
+  subject_id,
+  session_id,
+  trial_number,
+  phase,
+  threshold,
+  pumps_attempted,
+  successful_pumps,
+  explosion_attempts,
+  exploded,
+  cashed_out,
+  earned_points,
+  duration_ms,
+  pump_times_ms,
+  created_at
+from public.bart_trials
+order by created_at, session_id, trial_number;
+
+-- 5) 服务器端阈值审计表（每个 session 应恰好 30 行，1..128 均为整数）
+select
+  session_id,
+  subject_id,
+  count(*) as threshold_count,
+  min(threshold) as min_threshold,
+  max(threshold) as max_threshold,
+  min(trial_number) as min_trial,
+  max(trial_number) as max_trial
+from public.bart_thresholds
+group by session_id, subject_id
+order by max(created_at);

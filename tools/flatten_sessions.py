@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""把 Supabase 导出的 bart_responses 表整理成分析用的 CSV。
+"""把 Supabase 导出的 bart_responses_v2 表整理成分析用的 CSV。
 
 用法：
-    python flatten_sessions.py --input bart_responses.csv --out dir
-    python flatten_sessions.py --input bart_responses.json --out dir
+    python flatten_sessions.py --input bart_responses_v2.csv --out dir
+    python flatten_sessions.py --input bart_responses_v2.json --out dir
 
 输入：Supabase 表编辑器导出的 CSV（必须含 raw_session 列），或同内容的 JSON 数组。
 输出：
@@ -80,9 +80,16 @@ def build_tables(df: pd.DataFrame):
             {
                 "subject_id": subject_id,
                 "session_id": session_id,
+                "protocol_version": raw.get("protocolVersion"),
+                "app_version": raw.get("appVersion"),
                 "age": first_value(demographics.get("age"), row.get("age")),
+                "gender": first_value(demographics.get("gender"), row.get("gender")),
                 "flight_hours": first_value(demographics.get("flightHours"), row.get("flight_hours")),
-                "flight_hours_label": demographics.get("flightHoursLabel"),
+                "solo_hours": first_value(demographics.get("soloHours"), row.get("solo_hours")),
+                "training_stage": first_value(demographics.get("trainingStage"), row.get("training_stage")),
+                "simulator_experience": first_value(
+                    demographics.get("simulatorExperience"), row.get("simulator_experience")
+                ),
                 "ppq_total": first_value(ppq.get("total"), row.get("ppq_total")),
                 "ppq_mean": ppq.get("mean"),
                 "ppq_self_efficacy": first_value(
@@ -103,13 +110,22 @@ def build_tables(df: pd.DataFrame):
                 "explosion_rate": first_value(
                     summary.get("explosionRate"), row.get("explosion_rate")
                 ),
+                "cashout_count": first_value(summary.get("cashoutCount"), row.get("cashout_count")),
+                "total_successful_pumps": first_value(
+                    summary.get("totalSuccessfulPumps"), row.get("total_successful_pumps")
+                ),
+                "total_explosion_attempts": first_value(
+                    summary.get("totalExplosionAttempts"), row.get("total_explosion_attempts")
+                ),
+                "total_pumps_attempted": first_value(
+                    summary.get("totalPumpsAttempted"), row.get("total_pumps_attempted")
+                ),
                 "explosion_count": summary.get("explosionCount"),
                 "test_trials": summary.get("trialCount"),
                 "task_duration_ms": bart.get("taskDurationMs"),
                 "started_at": raw.get("startedAt"),
                 "finished_at": raw.get("finishedAt"),
                 "duration_ms": raw.get("durationMs"),
-                "app_version": raw.get("appVersion"),
                 "backend": (raw.get("dataQuality") or {}).get("backend"),
                 "ppq_placeholder_items": (raw.get("dataQuality") or {}).get(
                     "ppqPlaceholderItems"
@@ -119,6 +135,11 @@ def build_tables(df: pd.DataFrame):
 
         for trial in bart.get("trials") or []:
             pump_times = trial.get("pumpTimesMs") or []
+            exploded = trial.get("exploded")
+            pumps = trial.get("pumps")
+            successful_pumps = trial.get("successfulPumps")
+            if successful_pumps is None and pumps is not None:
+                successful_pumps = max(0, pumps - 1) if exploded else pumps
             trials.append(
                 {
                     "subject_id": subject_id,
@@ -127,10 +148,14 @@ def build_tables(df: pd.DataFrame):
                     "round": trial.get("round"),
                     "trial_id": trial.get("trialId"),
                     "threshold": trial.get("threshold"),
-                    "pumps": trial.get("pumps"),
-                    "exploded": trial.get("exploded"),
+                    "pumps": pumps,
+                    "successful_pumps": successful_pumps,
+                    "explosion_attempts": trial.get("explosionAttempts"),
+                    "exploded": exploded,
                     "collected": trial.get("collected"),
+                    "cashed_out": trial.get("cashedOut"),
                     "round_score": trial.get("roundScore"),
+                    "earned_points": trial.get("earnedPoints"),
                     "counted_in_total": trial.get("countedInTotal"),
                     "total_score_after": trial.get("totalScoreAfter"),
                     "duration_ms": trial.get("durationMs"),
@@ -210,7 +235,7 @@ def main():
 
     df = load_table(input_path)
     if "raw_session" not in df.columns:
-        raise SystemExit("输入表缺少 raw_session 列。请从 Supabase 的 bart_responses 表导出。")
+        raise SystemExit("输入表缺少 raw_session 列。请从 Supabase 的 bart_responses_v2 表导出。")
 
     sessions, trials, items = build_tables(df)
     sessions.to_csv(output_dir / "sessions.csv", index=False, encoding="utf-8-sig")

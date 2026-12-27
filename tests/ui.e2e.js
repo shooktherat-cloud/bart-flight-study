@@ -211,7 +211,11 @@ async function main() {
       const age = document.getElementById('ageInput');
       age.value = '21';
       age.dispatchEvent(new Event('input', { bubbles: true }));
-      document.querySelector('input[name="flightHours"][value="51-100"]').click();
+      document.getElementById('genderSelect').value = '女';
+      document.getElementById('flightHoursInput').value = '75';
+      document.getElementById('soloHoursInput').value = '10';
+      document.getElementById('trainingStageSelect').value = '私照训练阶段';
+      document.getElementById('simulatorExperienceSelect').value = '有';
       document.getElementById('demographicsForm').requestSubmit();
     })()`);
     await waitFor("!!document.getElementById('ppqStart')", '量表说明页');
@@ -307,7 +311,14 @@ async function main() {
     const testTrials = session.bart.trials.filter((trial) => trial.phase === 'test');
     const practiceTrials = session.bart.trials.filter((trial) => trial.phase === 'practice');
     assert.strictEqual(session.demographics.age, 21);
-    assert.strictEqual(session.demographics.flightHours, '51-100');
+    assert.strictEqual(session.demographics.gender, '女');
+    assert.strictEqual(session.demographics.flightHours, 75);
+    assert.strictEqual(session.demographics.soloHours, 10);
+    assert.strictEqual(session.demographics.trainingStage, '私照训练阶段');
+    assert.strictEqual(session.demographics.simulatorExperience, '有');
+    assert.strictEqual(session.schemaVersion, 2);
+    assert.strictEqual(session.protocolVersion, 'V1.0-20261227');
+    assert.strictEqual(session.dataQuality.thresholdSource, 'client_uniform_local');
     assert.strictEqual(session.bart.trials.length, 32);
     assert.strictEqual(testTrials.length, 30);
     assert.strictEqual(practiceTrials.length, 2);
@@ -321,16 +332,23 @@ async function main() {
     let trialTotal = 0;
     testTrials.forEach((trial, index) => {
       assert.strictEqual(trial.round, index + 1);
-      assert(trial.threshold >= 1 && trial.threshold <= 64, '阈值越界');
+      assert(trial.threshold >= 1 && trial.threshold <= 128, '阈值越界');
       assert(Number.isInteger(trial.pumps) && trial.pumps >= 1, '至少充气一次');
       assert(trial.exploded || trial.collected, '每轮应以爆炸或收下结束');
       if (trial.exploded) {
         assert.strictEqual(trial.pumps, trial.threshold);
         assert.strictEqual(trial.roundScore, 0);
+        assert.strictEqual(trial.successfulPumps, trial.pumps - 1);
+        assert.strictEqual(trial.explosionAttempts, 1);
+        assert.strictEqual(trial.cashedOut, false);
       } else {
         assert.strictEqual(trial.pumps < trial.threshold, true);
         assert.strictEqual(trial.roundScore, trial.pumps);
         assert.strictEqual(trial.countedInTotal, true);
+        assert.strictEqual(trial.successfulPumps, trial.pumps);
+        assert.strictEqual(trial.explosionAttempts, 0);
+        assert.strictEqual(trial.cashedOut, true);
+        assert.strictEqual(trial.earnedPoints, trial.roundScore);
       }
       assert.strictEqual(trial.endedAt != null, true);
       trialTotal += trial.roundScore;
@@ -338,6 +356,14 @@ async function main() {
     });
     assert.strictEqual(session.bart.summary.totalScore, trialTotal, '总分与逐轮得分一致');
     assert.strictEqual(session.bart.summary.explosionCount, testTrials.filter((trial) => trial.exploded).length);
+    const cashoutTrials = testTrials.filter((trial) => trial.cashedOut);
+    assert.strictEqual(session.bart.summary.cashoutCount, cashoutTrials.length);
+    assert.strictEqual(
+      session.bart.summary.adjustedMeanPumps,
+      cashoutTrials.length
+        ? Math.round((cashoutTrials.reduce((total, trial) => total + trial.pumps, 0) / cashoutTrials.length + Number.EPSILON) * 10000) / 10000
+        : null
+    );
 
     const doneText = await evaluate("document.body.innerText");
     assert(doneText.includes('本地预览完成'), '应显示完成页');

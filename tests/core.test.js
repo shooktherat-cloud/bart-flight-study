@@ -43,7 +43,7 @@ assert.strictEqual(
   '占位题应被识别'
 );
 
-// ---- Weibull 抽样 ----
+// ---- 均匀阈值抽样（1..maxPumps）----
 let seed = 123456789;
 function rng() {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
@@ -51,32 +51,41 @@ function rng() {
 }
 const samples = [];
 for (let i = 0; i < 100000; i += 1) {
-  const value = core.sampleWeibullThreshold(rng, 1.5, 25, 64);
-  assert(Number.isInteger(value) && value >= 1 && value <= 64, '阈值必须在 1..64');
+  const value = core.sampleUniformThreshold(rng, 128);
+  assert(Number.isInteger(value) && value >= 1 && value <= 128, '阈值必须在 1..128');
   samples.push(value);
 }
 const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length;
-assert(mean > 21 && mean < 24.5, `平均阈值应接近 22.5，实际 ${mean}`);
-assert(samples.every((value) => value <= 64));
+assert(mean > 63.5 && mean < 65.5, `平均阈值应接近 64.5，实际 ${mean}`);
+assert(samples.every((value) => value <= 128));
 
-// 测试 rng=1 时不会产生 Infinity/NaN
-const edge = core.sampleWeibullThreshold(() => 1, 1.5, 25, 64);
-assert(Number.isInteger(edge) && edge >= 1 && edge <= 64);
+// 边界 rng
+assert.strictEqual(core.sampleUniformThreshold(() => 0, 128), 1);
+assert.strictEqual(core.sampleUniformThreshold(() => 1, 128), 128);
 
 // ---- 汇总 ----
 const trials = [
-  { phase: 'practice', pumps: 5, exploded: false, roundScore: 5 },
-  { phase: 'test', pumps: 10, exploded: false, roundScore: 10 },
-  { phase: 'test', pumps: 4, exploded: true, roundScore: 0 },
-  { phase: 'test', pumps: 2, exploded: false, roundScore: 2 }
+  { phase: 'practice', pumps: 5, exploded: false, collected: true, roundScore: 5 },
+  { phase: 'test', pumps: 10, exploded: false, collected: true, roundScore: 10 },
+  { phase: 'test', pumps: 4, exploded: true, collected: false, roundScore: 0 },
+  { phase: 'test', pumps: 2, exploded: false, collected: true, roundScore: 2 }
 ];
 const summary = core.summarizeTrials(trials);
 assert.strictEqual(summary.trialCount, 3);
 assert.strictEqual(summary.totalScore, 12);
 assert.strictEqual(summary.meanPumps, 5.3333);
-assert.strictEqual(summary.adjustedMeanPumps, 5);
+assert.strictEqual(summary.adjustedMeanPumps, 6);
 assert.strictEqual(summary.explosionRate, 0.3333);
 assert.strictEqual(summary.explosionCount, 1);
+assert.strictEqual(summary.cashoutCount, 2);
+assert.strictEqual(summary.totalSuccessfulPumps, 15);
+assert.strictEqual(summary.totalExplosionAttempts, 1);
+assert.strictEqual(summary.totalPumpsAttempted, 16);
+
+const noCashout = core.summarizeTrials([
+  { phase: 'test', pumps: 4, exploded: true, collected: false, roundScore: 0 }
+]);
+assert.strictEqual(noCashout.adjustedMeanPumps, null, '没有成功收取轮时调整后均值应为缺失');
 
 // ---- PPQ 计分 ----
 const responses = {};
@@ -117,8 +126,17 @@ const session = {
   startedAt: '2026-01-01T00:00:00.000Z',
   finishedAt: '2026-01-01T00:10:00.000Z',
   durationMs: 600000,
-  consent: { version: '1.0' },
-  demographics: { age: 20, flightHours: '1-50' },
+  protocolVersion: 'V1.0-20261227',
+  appVersion: '2.0.0',
+  consent: { version: '2.0' },
+  demographics: {
+    age: 20,
+    gender: '女',
+    flightHours: 23.5,
+    soloHours: 5,
+    trainingStage: '私照训练阶段',
+    simulatorExperience: '有'
+  },
   ppq: {
     total: score.total,
     dimensions: score.dimensions
@@ -129,9 +147,21 @@ const row = core.toSupabaseRow(session);
 assert.strictEqual(row.session_id, 's-1');
 assert.strictEqual(row.subject_id, 'FLT-1');
 assert.strictEqual(row.age, 20);
+assert.strictEqual(row.gender, '女');
+assert.strictEqual(row.flight_hours, 23.5);
+assert.strictEqual(row.solo_hours, 5);
+assert.strictEqual(row.training_stage, '私照训练阶段');
+assert.strictEqual(row.simulator_experience, '有');
+assert.strictEqual(row.protocol_version, 'V1.0-20261227');
 assert.strictEqual(row.ppq_total, score.total);
 assert.strictEqual(row.total_score, 12);
 assert.strictEqual(row.mean_pumps, 5.3333);
+assert.strictEqual(row.adjusted_mean_pumps, 6);
+assert.strictEqual(row.explosion_count, 1);
+assert.strictEqual(row.cashout_count, 2);
+assert.strictEqual(row.total_successful_pumps, 15);
+assert.strictEqual(row.total_explosion_attempts, 1);
+assert.strictEqual(row.total_pumps_attempted, 16);
 assert.deepStrictEqual(row.raw_session, session);
 
 console.log('全部测试通过');

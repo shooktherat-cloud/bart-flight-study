@@ -20,16 +20,17 @@
   }
 
   /**
-   * 由生存函数 S(k) = exp(-(k/scale)^shape) 反推爆炸点。
-   * shape > 1 时，条件爆炸风险随充气次数递增。
-   * 返回值限定在 1..maxPumps（含两端）。
+   * V1.0 正式 BART 的阈值抽取：从 1..maxPumps 中独立、均匀地抽取整数。
+   * 仅用于本地预览/离线备用；正式收集由 Supabase RPC 在服务器端生成。
    */
-  function sampleWeibullThreshold(rng, shape, scale, maxPumps) {
+  function sampleUniformThreshold(rng, maxPumps) {
+    const maximum = Number(maxPumps);
+    if (!Number.isInteger(maximum) || maximum < 1) {
+      throw new Error('maxPumps 必须为正整数');
+    }
     const random = typeof rng === 'function' ? rng() : Math.random();
-    // 避免 log(0)；rng() 理论上可能返回 0
-    const u = Math.min(Math.max(random, 1e-12), 1 - 1e-12);
-    const drawn = scale * Math.pow(-Math.log(u), 1 / shape);
-    return Math.max(1, Math.min(maxPumps, Math.ceil(drawn)));
+    const bounded = Math.min(Math.max(Number(random), 0), 0.999999999999);
+    return Math.min(maximum, Math.floor(bounded * maximum) + 1);
   }
 
   function summarizeTrials(trials) {
@@ -41,27 +42,43 @@
       return {
         trialCount: 0,
         totalScore: 0,
-        meanPumps: 0,
-        adjustedMeanPumps: 0,
+        meanPumps: null,
+        adjustedMeanPumps: null,
         explosionCount: 0,
-        explosionRate: 0
+        explosionRate: null,
+        cashoutCount: 0,
+        totalSuccessfulPumps: 0,
+        totalExplosionAttempts: 0,
+        totalPumpsAttempted: 0
       };
     }
 
     const totalPumps = sum(testTrials.map(function (trial) { return trial.pumps; }));
-    const adjustedPumps = sum(testTrials.map(function (trial) {
-      return trial.exploded ? Math.max(0, trial.pumps - 1) : trial.pumps;
-    }));
+    // V1.0：调整后平均充气次数只平均主动停止、成功收取积分的正式气球。
+    const cashedOutTrials = testTrials.filter(function (trial) {
+      return trial.collected === true && trial.exploded !== true;
+    });
     const explosionCount = testTrials.filter(function (trial) { return trial.exploded; }).length;
     const totalScore = sum(testTrials.map(function (trial) { return trial.roundScore; }));
+    const totalSuccessfulPumps = sum(testTrials.map(function (trial) {
+      return trial.exploded ? Math.max(0, trial.pumps - 1) : trial.pumps;
+    }));
 
     return {
       trialCount: count,
       totalScore: totalScore,
+      // 所有轮次的实际尝试次数平均值（发生爆炸的那次尝试也计入 pumps）
       meanPumps: roundTo(totalPumps / count, 4),
-      adjustedMeanPumps: roundTo(adjustedPumps / count, 4),
+      // 仅成功收取轮次的平均充气次数；没有成功收取轮次时为缺失（null），不能填 0
+      adjustedMeanPumps: cashedOutTrials.length
+        ? roundTo(sum(cashedOutTrials.map(function (trial) { return trial.pumps; })) / cashedOutTrials.length, 4)
+        : null,
       explosionCount: explosionCount,
-      explosionRate: roundTo(explosionCount / count, 4)
+      explosionRate: roundTo(explosionCount / count, 4),
+      cashoutCount: cashedOutTrials.length,
+      totalSuccessfulPumps: totalSuccessfulPumps,
+      totalExplosionAttempts: explosionCount,
+      totalPumpsAttempted: totalPumps
     };
   }
 
@@ -157,8 +174,14 @@
       started_at: session.startedAt,
       finished_at: session.finishedAt,
       duration_ms: session.durationMs,
+      protocol_version: session.protocolVersion || null,
+      app_version: session.appVersion || null,
       age: demographics.age,
+      gender: demographics.gender || null,
       flight_hours: demographics.flightHours,
+      solo_hours: demographics.soloHours == null ? null : demographics.soloHours,
+      training_stage: demographics.trainingStage || null,
+      simulator_experience: demographics.simulatorExperience || null,
       consent_version: session.consent && session.consent.version,
       ppq_total: ppq.total == null ? null : ppq.total,
       ppq_self_efficacy: dimensions.selfEfficacy == null ? null : dimensions.selfEfficacy,
@@ -169,13 +192,18 @@
       mean_pumps: summary.meanPumps == null ? null : summary.meanPumps,
       adjusted_mean_pumps: summary.adjustedMeanPumps == null ? null : summary.adjustedMeanPumps,
       explosion_rate: summary.explosionRate == null ? null : summary.explosionRate,
+      explosion_count: summary.explosionCount == null ? null : summary.explosionCount,
+      cashout_count: summary.cashoutCount == null ? null : summary.cashoutCount,
+      total_successful_pumps: summary.totalSuccessfulPumps == null ? null : summary.totalSuccessfulPumps,
+      total_explosion_attempts: summary.totalExplosionAttempts == null ? null : summary.totalExplosionAttempts,
+      total_pumps_attempted: summary.totalPumpsAttempted == null ? null : summary.totalPumpsAttempted,
       raw_session: session
     };
   }
 
   return {
     roundTo: roundTo,
-    sampleWeibullThreshold: sampleWeibullThreshold,
+    sampleUniformThreshold: sampleUniformThreshold,
     summarizeTrials: summarizeTrials,
     scorePpq: scorePpq,
     hasPlaceholderItems: hasPlaceholderItems,

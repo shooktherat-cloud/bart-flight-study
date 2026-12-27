@@ -42,26 +42,69 @@ function copyProject(destination) {
 function patchConfig(destination) {
   const file = path.join(destination, 'js', 'config.js');
   let code = fs.readFileSync(file, 'utf8');
-  const replacements = [
-    ["backend: 'local',", "backend: 'supabase',"],
-    ["url: '',", `url: 'http://127.0.0.1:${MOCK_PORT}',`],
-    ["anonKey: '',", "anonKey: 'test-anon-key',"],
-    ["contact: '【请填写研究者姓名与联系方式】',", "contact: 'tester@example.com',"],
-    ['strictItems: true,', 'strictItems: false,']
-  ];
-  for (const [from, to] of replacements) {
-    if (!code.includes(from)) throw new Error('配置替换失败，未找到：' + from);
-    code = code.replace(from, to);
+  code = code.replace(/backend:\s*'[^']+'/, "backend: 'supabase'");
+  code = code.replace(/url:\s*'[^']*'/, `url: 'http://127.0.0.1:${MOCK_PORT}'`);
+  code = code.replace(/anonKey:\s*'[^']*'/, "anonKey: 'test-anon-key'");
+  code = code.replace(/contact:\s*'[^']*'/, "contact: 'tester@example.com'");
+  code = code.replace(/strictItems:\s*true/, 'strictItems: false');
+  if (!code.includes("url: 'http://127.0.0.1:" + MOCK_PORT) || !code.includes("anonKey: 'test-anon-key'")) {
+    throw new Error('配置替换失败');
   }
   fs.writeFileSync(file, code, 'utf8');
 }
 
-function startMockServer(projectDirectory, posts) {
+function startMockServer(projectDirectory, posts, trialLogs, rpcBodies) {
   return new Promise((resolve) => {
     const server = http.createServer((request, response) => {
       const url = new URL(request.url, `http://127.0.0.1:${MOCK_PORT}`);
 
-      if (request.method === 'POST' && url.pathname === '/rest/v1/bart_responses') {
+      if (request.method === 'POST' && url.pathname === '/rest/v1/rpc/bart_draw_thresholds') {
+        const chunks = [];
+        request.on('data', (chunk) => chunks.push(chunk));
+        request.on('end', () => {
+          const raw = Buffer.concat(chunks).toString('utf8');
+          let body = null;
+          try {
+            body = JSON.parse(raw);
+          } catch (error) {
+            response.writeHead(400, { 'Content-Type': 'application/json' });
+            response.end(JSON.stringify({ message: 'invalid json' }));
+            return;
+          }
+          rpcBodies.push({ headers: request.headers, body });
+          const rounds = Number(body.p_rounds) || 30;
+          const maxPumps = Number(body.p_max_pumps) || 128;
+          const rows = Array.from({ length: rounds }, (_, index) => ({
+            trial_number: index + 1,
+            threshold: maxPumps // 测试中使用固定高阈值，确保 3 次充气后能成功收取
+          }));
+          response.writeHead(200, { 'Content-Type': 'application/json' });
+          response.end(JSON.stringify(rows));
+        });
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/rest/v1/bart_trials') {
+        const chunks = [];
+        request.on('data', (chunk) => chunks.push(chunk));
+        request.on('end', () => {
+          const raw = Buffer.concat(chunks).toString('utf8');
+          let body = null;
+          try {
+            body = JSON.parse(raw);
+          } catch (error) {
+            response.writeHead(400, { 'Content-Type': 'application/json' });
+            response.end(JSON.stringify({ message: 'invalid json' }));
+            return;
+          }
+          trialLogs.push({ headers: request.headers, body });
+          response.writeHead(201, { 'Content-Type': 'application/json' });
+          response.end('');
+        });
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/rest/v1/bart_responses_v2') {
         const chunks = [];
         request.on('data', (chunk) => chunks.push(chunk));
         request.on('end', () => {
@@ -188,7 +231,9 @@ async function main() {
   patchConfig(projectDirectory);
 
   const posts = [];
-  const server = await startMockServer(projectDirectory, posts);
+  const trialLogs = [];
+  const rpcBodies = [];
+  const server = await startMockServer(projectDirectory, posts, trialLogs, rpcBodies);
   const profileDirectory = path.join(os.tmpdir(), 'bart-formal-edge-' + Date.now());
   fs.mkdirSync(profileDirectory, { recursive: true });
 
@@ -273,7 +318,8 @@ async function main() {
     await evaluate(`(() => {
       const age = document.getElementById('ageInput');
       age.value = '22';
-      document.querySelector('input[name="flightHours"][value="0"]').click();
+      document.getElementById('flightHoursInput').value = '0';
+      document.getElementById('trainingStageSelect').value = '尚未开始飞行训练';
       document.getElementById('demographicsForm').requestSubmit();
     })()`);
     await waitFor("!!document.getElementById('ppqStart')", '量表说明页');
@@ -337,6 +383,9 @@ async function main() {
 
     await waitFor("document.body.innerText.includes('任务完成') && document.body.innerText.includes('你的作答已经匿名提交')", '正式完成页', 20000);
     assert.strictEqual(posts.length, 1, '应恰好写入一条记录');
+    for (let i = 0; i < 30 && trialLogs.length < 30; i += 1) await delay(100);
+    assert.strictEqual(trialLogs.length, 30, '应写入 30 条正式轮逐轮日志');
+    assert.strictEqual(rpcBodies.length, 1, '应只请求一次服务器端阈值');
 
     const post = posts[0];
     assert.strictEqual(post.headers['apikey'], 'test-anon-key');
@@ -344,11 +393,25 @@ async function main() {
     assert(String(post.headers['content-type']).startsWith('application/json'));
     assert.strictEqual(post.body.subject_id, 'FORMAL-TEST-001');
     assert.strictEqual(post.body.age, 22);
-    assert.strictEqual(post.body.flight_hours, '0');
+    assert.strictEqual(post.body.flight_hours, 0);
+    assert.strictEqual(post.body.protocol_version, 'V1.0-20261227');
+    assert.strictEqual(post.body.training_stage, '尚未开始飞行训练');
     assert.strictEqual(post.body.ppq_total, 104);
     assert.strictEqual(post.body.raw_session.bart.trials.length, 32);
     assert.strictEqual(post.body.raw_session.bart.trials.filter((trial) => trial.phase === 'test').length, 30);
     assert.strictEqual(post.body.raw_session.sessionId, post.body.session_id);
+    assert.strictEqual(post.body.adjusted_mean_pumps, 3, '测试中每轮均充气 3 次后成功收取');
+    assert.strictEqual(post.body.cashout_count, 30);
+    assert.strictEqual(post.body.raw_session.bart.config.distribution, 'uniform');
+    assert.strictEqual(post.body.raw_session.bart.config.maxPumps, 128);
+    assert.strictEqual(post.body.raw_session.bart.config.thresholdSource, 'supabase_rpc');
+    assert.strictEqual(rpcBodies[0].body.p_session_id, post.body.session_id);
+    assert.strictEqual(rpcBodies[0].body.p_subject_id, 'FORMAL-TEST-001');
+    assert.strictEqual(rpcBodies[0].body.p_max_pumps, 128);
+    assert.strictEqual(rpcBodies[0].body.p_rounds, 30);
+    assert(trialLogs.every((entry) => entry.body.session_id === post.body.session_id));
+    assert(trialLogs.every((entry) => entry.body.trial_number >= 1 && entry.body.trial_number <= 30));
+    assert(trialLogs.every((entry) => entry.body.threshold === 128));
 
     // 已完成后同一 id 重新打开，应被拦截
     await cdp.send('Page.reload', { ignoreCache: true });

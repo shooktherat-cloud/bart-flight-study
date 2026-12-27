@@ -39,7 +39,14 @@
     taskStartedAtEpoch: 0,
     taskFinishedAt: null,
     taskFinishedAtEpoch: 0,
-    demographics: { age: null, flightHours: null },
+    demographics: {
+      age: null,
+      gender: '',
+      flightHours: null,
+      soloHours: null,
+      trainingStage: '',
+      simulatorExperience: ''
+    },
     ppqResponses: {},
     ppqPage: 0,
     ppqScore: null,
@@ -51,6 +58,9 @@
     trialMode: 'active',
     feedbackType: null,
     totalScore: 0,
+    testThresholds: [],
+    thresholdSource: '',
+    thresholdDrawing: false,
     taskActive: false,
     submitState: 'idle',
     submitError: '',
@@ -342,11 +352,12 @@
         '<p class="lead">你好！这是一项关于飞行技术专业学生在风险情境中决策特点的毕业论文研究。在开始前，请阅读以下信息。</p>' +
         '<ul class="plain-list">' +
           '<li><strong>研究流程：</strong>先完成一份心理资本问卷（26 题），再完成气球风险决策任务。全过程约 10–15 分钟。</li>' +
-          '<li><strong>数据内容：</strong>年龄、累计飞行小时区间、问卷作答、任务中的充气与停止选择及反应时，以及浏览器类型、屏幕尺寸等基础技术信息。不收集姓名、学号、手机号等直接身份信息。</li>' +
+          '<li><strong>数据内容：</strong>年龄、性别（选填）、累计飞行小时、单飞小时（选填）、当前训练阶段、模拟机训练经历（选填）、问卷作答、任务中的充气与停止选择及反应时，以及浏览器类型、屏幕尺寸等基础技术信息。不收集姓名、学号、手机号等直接身份信息。</li>' +
           '<li><strong>匿名与保密：</strong>作答以匿名编号保存。' + escapeHtml(consent.storageNotice || '') + '</li>' +
-          '<li><strong>自愿参与：</strong>你可以随时关闭页面退出，不会产生任何不利影响。未完成的作答不会被保存。</li>' +
+          '<li><strong>自愿参与：</strong>你可以随时关闭页面退出，不会产生任何不利影响。若在完成前关闭或刷新页面，本次会话将中止；系统可能保留已完成的正式轮次记录，仅用于数据完整性检查和无效数据处理，不纳入完整样本分析。</li>' +
           '<li><strong>报酬说明：</strong>本任务没有真实金钱报酬；任务中的得分仅作为行为记录，不影响你的课程成绩。</li>' +
-          '<li><strong>任务性质：</strong>本任务是电脑模拟，不涉及真实飞行操作。每个气球的爆炸点是隐藏的，充气越多，爆炸风险越高。</li>' +
+          '<li><strong>任务性质：</strong>本任务是电脑模拟，不涉及真实飞行操作。BART 测量的是一般风险承担行为，不能直接等同于实际飞行中的风险决策能力或飞行安全水平。每个气球的爆炸点是隐藏的，充气越多，爆炸风险越高。</li>' +
+          '<li><strong>参与条件：</strong>年满 18 周岁、能够独立阅读中文说明并自愿参加。</li>' +
         '</ul>' +
         '<div class="callout">如对研究有任何疑问，请联系：<strong>' + escapeHtml(consent.contact) + '</strong>' + ethicsLine + '</div>' +
         '<label class="consent-check" for="consentCheck">' +
@@ -375,31 +386,56 @@
   /* ---------------- 基本信息 ---------------- */
 
   function renderDemographics() {
-    var options = (CFG.flightHoursOptions || []).map(function (option) {
-      return '<label class="option-card">' +
-        '<input type="radio" name="flightHours" value="' + escapeHtml(option.value) + '"' +
-        (state.demographics.flightHours === option.value ? ' checked' : '') + '>' +
-        '<span class="option-text">' + escapeHtml(option.label) + '</span>' +
-      '</label>';
-    }).join('');
+    function selectHtml(id, name, options, current, required) {
+      return '<select class="text-input" id="' + id + '" name="' + name + '"' +
+        (required ? ' required' : '') + '>' +
+        (options || []).map(function (option) {
+          var selected = String(current == null ? '' : current) === String(option.value);
+          return '<option value="' + escapeHtml(option.value) + '"' +
+            (selected ? ' selected' : '') + '>' + escapeHtml(option.label) + '</option>';
+        }).join('') +
+      '</select>';
+    }
+
+    var demographics = state.demographics;
 
     screenEl.innerHTML =
       '<section class="screen-section"><div class="card card-narrow">' +
         '<div class="eyebrow">基本信息</div>' +
-        '<h1>请填写两项信息</h1>' +
-        '<p class="lead">这些信息用于统计描述和分析，不会用于识别你的个人身份。</p>' +
+        '<h1>请填写基本信息</h1>' +
+        '<p class="lead">这些信息用于统计描述和分析，不会用于识别你的个人身份。带“选填”的可以留空或不填写。</p>' +
         '<form id="demographicsForm" novalidate>' +
           '<div class="field">' +
-            '<label class="field-label" for="ageInput">年龄（岁）</label>' +
+            '<label class="field-label" for="ageInput">年龄（岁，必填）</label>' +
             '<div class="field-hint">请填写整数年龄。</div>' +
             '<input class="text-input age-input" id="ageInput" name="age" type="number" inputmode="numeric" min="' +
               escapeHtml(CFG.demographics.ageMin) + '" max="' + escapeHtml(CFG.demographics.ageMax) + '" step="1" ' +
-              (state.demographics.age == null ? '' : 'value="' + escapeHtml(state.demographics.age) + '"') + '>' +
+              (demographics.age == null ? '' : 'value="' + escapeHtml(demographics.age) + '"') + '>' +
           '</div>' +
           '<div class="field">' +
-            '<div class="field-label">累计飞行小时数</div>' +
-            '<div class="field-hint">请选择最接近的区间；如果不确定，请选择“不清楚”。</div>' +
-            '<div class="option-grid" role="radiogroup" aria-label="累计飞行小时数">' + options + '</div>' +
+            '<label class="field-label" for="genderSelect">性别（选填）</label>' +
+            selectHtml('genderSelect', 'gender', CFG.genderOptions, demographics.gender, false) +
+          '</div>' +
+          '<div class="field">' +
+            '<label class="field-label" for="flightHoursInput">累计飞行小时（必填）</label>' +
+            '<div class="field-hint">请填写精确数值，可填 0；例如 0、35 或 120.5。不要填写区间。</div>' +
+            '<input class="text-input" id="flightHoursInput" name="flightHours" type="number" inputmode="decimal" min="0" max="60000" step="0.1" ' +
+              (demographics.flightHours == null ? '' : 'value="' + escapeHtml(demographics.flightHours) + '"') + '>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label class="field-label" for="soloHoursInput">单飞小时（选填）</label>' +
+            '<div class="field-hint">请填写精确数值；不清楚可以留空。</div>' +
+            '<input class="text-input" id="soloHoursInput" name="soloHours" type="number" inputmode="decimal" min="0" max="60000" step="0.1" ' +
+              (demographics.soloHours == null ? '' : 'value="' + escapeHtml(demographics.soloHours) + '"') + '>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label class="field-label" for="trainingStageSelect">当前训练阶段（必填）</label>' +
+            '<div class="field-hint">请选择最符合当前情况的阶段。</div>' +
+            selectHtml('trainingStageSelect', 'trainingStage', CFG.trainingStages, demographics.trainingStage, true) +
+          '</div>' +
+          '<div class="field">' +
+            '<label class="field-label" for="simulatorExperienceSelect">相关模拟机训练经历（选填）</label>' +
+            selectHtml('simulatorExperienceSelect', 'simulatorExperience', CFG.simulatorExperienceOptions, demographics.simulatorExperience, false) +
           '</div>' +
           '<div class="field-error" id="demographicsError" role="alert" hidden></div>' +
           '<div class="btn-row">' +
@@ -410,19 +446,30 @@
 
     var form = document.getElementById('demographicsForm');
     var ageInput = document.getElementById('ageInput');
+    var flightInput = document.getElementById('flightHoursInput');
+    var soloInput = document.getElementById('soloHoursInput');
+    var stageSelect = document.getElementById('trainingStageSelect');
     var errorEl = document.getElementById('demographicsError');
 
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       var rawAge = String(ageInput.value || '').trim();
       var age = Number(rawAge);
-      var selected = form.querySelector('input[name="flightHours"]:checked');
+      var rawFlight = String(flightInput.value || '').trim();
+      var flightHours = Number(rawFlight);
+      var rawSolo = String(soloInput.value || '').trim();
+      var soloHours = rawSolo === '' ? null : Number(rawSolo);
+      var trainingStage = stageSelect.value || '';
       var message = '';
 
       if (!rawAge || !Number.isInteger(age) || age < CFG.demographics.ageMin || age > CFG.demographics.ageMax) {
         message = '请输入 ' + CFG.demographics.ageMin + '–' + CFG.demographics.ageMax + ' 之间的整数年龄。';
-      } else if (!selected) {
-        message = '请选择累计飞行小时数区间。';
+      } else if (!rawFlight || !Number.isFinite(flightHours) || flightHours < 0 || flightHours > 60000) {
+        message = '请填写 0–60000 之间的累计飞行小时数（可填 0，支持小数）。';
+      } else if (rawSolo !== '' && (!Number.isFinite(soloHours) || soloHours < 0 || soloHours > 60000)) {
+        message = '单飞小时请填写 0–60000 之间的数值，或留空。';
+      } else if (!trainingStage) {
+        message = '请选择当前训练阶段。';
       }
 
       if (message) {
@@ -430,12 +477,20 @@
         errorEl.hidden = false;
         if (!rawAge || !Number.isInteger(age) || age < CFG.demographics.ageMin || age > CFG.demographics.ageMax) {
           ageInput.focus();
+        } else if (!rawFlight || !Number.isFinite(flightHours) || flightHours < 0 || flightHours > 60000) {
+          flightInput.focus();
+        } else if (!trainingStage) {
+          stageSelect.focus();
         }
         return;
       }
 
       state.demographics.age = age;
-      state.demographics.flightHours = selected.value;
+      state.demographics.gender = document.getElementById('genderSelect').value || '';
+      state.demographics.flightHours = flightHours;
+      state.demographics.soloHours = soloHours;
+      state.demographics.trainingStage = trainingStage;
+      state.demographics.simulatorExperience = document.getElementById('simulatorExperienceSelect').value || '';
       state.ppqPage = 0;
       state.stage = 'ppqIntro';
       render();
@@ -591,17 +646,92 @@
 
   /* ---------------- 气球任务 ---------------- */
 
+  function drawLocalTestThresholds() {
+    var thresholds = [];
+    for (var i = 0; i < CFG.bart.rounds; i += 1) {
+      thresholds.push(CORE.sampleUniformThreshold(Math.random, CFG.bart.maxPumps));
+    }
+    return thresholds;
+  }
+
+  function drawServerTestThresholds() {
+    var config = CFG.supabase || {};
+    var base = String(config.url || '').replace(/\/+$/, '');
+    var anonKey = config.anonKey;
+    if (!base || !anonKey) {
+      return Promise.reject(new Error('Supabase 尚未配置，无法生成正式任务阈值。'));
+    }
+    var endpoint = base + '/rest/v1/rpc/' + encodeURIComponent(config.thresholdRpc || 'bart_draw_thresholds');
+
+    return fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        apikey: anonKey,
+        Authorization: 'Bearer ' + anonKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({
+        p_session_id: state.sessionId,
+        p_subject_id: state.subjectId,
+        p_rounds: CFG.bart.rounds,
+        p_max_pumps: CFG.bart.maxPumps
+      })
+    }).then(function (response) {
+      if (!response.ok) {
+        return response.text().then(function (text) {
+          throw new Error('服务器端阈值生成失败（HTTP ' + response.status + '）：' + String(text || '').slice(0, 200));
+        });
+      }
+      return response.json();
+    }).then(function (rows) {
+      if (!Array.isArray(rows) || rows.length !== CFG.bart.rounds) {
+        throw new Error('服务器端返回的阈值数量不正确。');
+      }
+      var thresholds = new Array(CFG.bart.rounds);
+      rows.forEach(function (row) {
+        var number = Number(row && row.trial_number);
+        var threshold = Number(row && row.threshold);
+        if (!Number.isInteger(number) || number < 1 || number > CFG.bart.rounds ||
+            !Number.isInteger(threshold) || threshold < CFG.bart.thresholdMin || threshold > CFG.bart.maxPumps) {
+          throw new Error('服务器端返回了无效的阈值。');
+        }
+        thresholds[number - 1] = threshold;
+      });
+      if (thresholds.some(function (value) { return !Number.isInteger(value); })) {
+        throw new Error('服务器端返回的阈值不完整。');
+      }
+      return thresholds;
+    }, function (networkError) {
+      throw new Error('网络请求失败：' + (networkError && networkError.message ? networkError.message : '无法连接服务器'));
+    });
+  }
+
+  function prepareTestThresholds() {
+    if (state.testThresholds.length === CFG.bart.rounds) {
+      return Promise.resolve(state.testThresholds);
+    }
+    if (backend === 'supabase') {
+      return drawServerTestThresholds().then(function (thresholds) {
+        state.thresholdSource = 'supabase_rpc';
+        return thresholds;
+      });
+    }
+    state.thresholdSource = backend === 'local' ? 'client_uniform_local' : 'client_uniform_custom';
+    return Promise.resolve(drawLocalTestThresholds());
+  }
+
   function currentThresholdFor(practiceIndex) {
     if (state.phase === 'practice') {
       var configured = CFG.bart.practiceThresholds || [];
       if (practiceIndex < configured.length) return configured[practiceIndex];
+      return CORE.sampleUniformThreshold(Math.random, CFG.bart.maxPumps);
     }
-    return CORE.sampleWeibullThreshold(
-      Math.random,
-      CFG.bart.weibullShape,
-      CFG.bart.weibullScale,
-      CFG.bart.maxPumps
-    );
+    var threshold = state.testThresholds[practiceIndex];
+    if (!Number.isInteger(threshold)) {
+      throw new Error('正式任务阈值尚未准备好。');
+    }
+    return threshold;
   }
 
   function createTrial() {
@@ -612,9 +742,13 @@
       round: index + 1,
       threshold: currentThresholdFor(index),
       pumps: 0,
+      successfulPumps: 0,
+      explosionAttempts: 0,
       exploded: false,
       collected: false,
+      cashedOut: false,
       roundScore: 0,
+      earnedPoints: 0,
       countedInTotal: false,
       startedAt: new Date().toISOString(),
       endedAt: null,
@@ -676,18 +810,37 @@
         '<h1>接下来是正式任务</h1>' +
         '<p class="lead">正式任务共有 <strong>' + CFG.bart.rounds + ' 个气球</strong>，规则与练习相同。区别是：正式气球中收下的分数会累计到总分。</p>' +
         '<div class="callout">请尽量按你在实际情境中的真实想法作决定。没有标准答案。</div>' +
+        '<div class="field-error" id="testStartError" role="alert" hidden></div>' +
         '<div class="btn-row">' +
           '<button class="btn btn-primary btn-lg" id="testStart" type="button">开始正式任务</button>' +
         '</div>' +
       '</div></section>';
 
-    document.getElementById('testStart').addEventListener('click', function () {
-      state.phase = 'test';
-      state.roundIndex = 0;
-      state.totalScore = 0;
-      state.stage = 'test';
-      createTrial();
-      render();
+    var startButton = document.getElementById('testStart');
+    var errorEl = document.getElementById('testStartError');
+    startButton.addEventListener('click', function () {
+      if (state.thresholdDrawing) return;
+      state.thresholdDrawing = true;
+      startButton.disabled = true;
+      startButton.textContent = '正在准备正式任务…';
+      errorEl.hidden = true;
+
+      prepareTestThresholds().then(function (thresholds) {
+        state.testThresholds = thresholds;
+        state.thresholdDrawing = false;
+        state.phase = 'test';
+        state.roundIndex = 0;
+        state.totalScore = 0;
+        state.stage = 'test';
+        createTrial();
+        render();
+      }).catch(function (error) {
+        state.thresholdDrawing = false;
+        startButton.disabled = false;
+        startButton.textContent = '开始正式任务';
+        errorEl.textContent = '正式任务准备失败：' + (error.message || String(error)) + ' 请重试。';
+        errorEl.hidden = false;
+      });
     });
   }
 
@@ -842,16 +995,67 @@
     finalizeTrial();
   }
 
+  function logTrialToSupabase(trial) {
+    if (backend !== 'supabase' || state.phase !== 'test' || !trial) return;
+    var config = CFG.supabase || {};
+    var base = String(config.url || '').replace(/\/+$/, '');
+    var anonKey = config.anonKey;
+    if (!base || !anonKey) return;
+    var endpoint = base + '/rest/v1/' + encodeURIComponent(config.trialsTable || 'bart_trials');
+    var row = {
+      session_id: state.sessionId,
+      subject_id: state.subjectId,
+      protocol_version: CFG.protocolVersion || null,
+      app_version: CFG.appVersion || null,
+      trial_number: trial.round,
+      phase: trial.phase,
+      threshold: trial.threshold,
+      pumps_attempted: trial.pumps,
+      successful_pumps: trial.successfulPumps,
+      explosion_attempts: trial.explosionAttempts,
+      exploded: trial.exploded,
+      cashed_out: trial.cashedOut,
+      earned_points: trial.earnedPoints,
+      started_at: trial.startedAt,
+      ended_at: trial.endedAt,
+      duration_ms: trial.durationMs,
+      pump_times_ms: trial.pumpTimesMs
+    };
+    try {
+      fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          apikey: anonKey,
+          Authorization: 'Bearer ' + anonKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Prefer: 'return=minimal'
+        },
+        body: JSON.stringify(row),
+        keepalive: true
+      }).catch(function () {
+        /* 逐轮日志是辅助备份；最终提交仍会携带完整 trials。 */
+      });
+    } catch (error) {
+      /* 忽略逐轮日志失败，避免阻断正式任务。 */
+    }
+  }
+
   function finalizeTrial() {
     var trial = state.currentTrial;
     if (!trial) return;
 
     trial.endedAt = new Date().toISOString();
     trial.durationMs = Math.max(0, Math.round(performance.now() - state.trialStartPerf));
+    trial.successfulPumps = trial.exploded ? Math.max(0, trial.pumps - 1) : trial.pumps;
+    trial.explosionAttempts = trial.exploded ? 1 : 0;
+    trial.cashedOut = Boolean(trial.collected && !trial.exploded);
+    trial.earnedPoints = trial.roundScore;
     trial.totalScoreAfter = state.totalScore;
     state.trials.push(trial);
     state.trialMode = 'feedback';
     state.feedbackType = trial.exploded ? 'exploded' : 'banked';
+    logTrialToSupabase(trial);
     render();
   }
 
@@ -877,14 +1081,6 @@
 
   /* ---------------- 汇总与提交 ---------------- */
 
-  function flightHoursLabel(value) {
-    var options = CFG.flightHoursOptions || [];
-    for (var i = 0; i < options.length; i += 1) {
-      if (options[i].value === value) return options[i].label;
-    }
-    return value || '';
-  }
-
   function buildSession() {
     state.finishedAt = new Date().toISOString();
     state.taskFinishedAt = state.taskFinishedAt || new Date().toISOString();
@@ -893,17 +1089,19 @@
     var summary = CORE.summarizeTrials(state.trials);
     var failed = [];
     if (state.demographics.age == null) failed.push('age');
-    if (!state.demographics.flightHours) failed.push('flightHours');
+    if (state.demographics.flightHours == null || !Number.isFinite(state.demographics.flightHours)) failed.push('flightHours');
+    if (!state.demographics.trainingStage) failed.push('trainingStage');
     if (!state.ppqScore) failed.push('ppq');
 
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       appVersion: CFG.appVersion,
+      protocolVersion: CFG.protocolVersion,
       sessionId: state.sessionId,
       subjectId: state.subjectId,
       consent: {
         agreed: true,
-        version: '1.0',
+        version: CFG.consent.version || '2.0',
         at: state.consentAt
       },
       startedAt: state.startedAt,
@@ -911,8 +1109,11 @@
       durationMs: Math.max(0, Date.now() - state.startedAtEpoch),
       demographics: {
         age: state.demographics.age,
+        gender: state.demographics.gender || null,
         flightHours: state.demographics.flightHours,
-        flightHoursLabel: flightHoursLabel(state.demographics.flightHours)
+        soloHours: state.demographics.soloHours,
+        trainingStage: state.demographics.trainingStage || null,
+        simulatorExperience: state.demographics.simulatorExperience || null
       },
       ppq: {
         instrument: 'PPQ',
@@ -937,13 +1138,14 @@
       },
       bart: {
         config: {
-          distribution: 'weibull',
+          distribution: CFG.bart.thresholdDistribution,
           rounds: CFG.bart.rounds,
           practiceRounds: CFG.bart.practiceRounds,
           practiceThresholds: CFG.bart.practiceThresholds,
           maxPumps: CFG.bart.maxPumps,
-          weibullShape: CFG.bart.weibullShape,
-          weibullScale: CFG.bart.weibullScale
+          thresholdMin: CFG.bart.thresholdMin,
+          thresholdMax: CFG.bart.maxPumps,
+          thresholdSource: state.thresholdSource
         },
         taskStartedAt: state.taskStartedAt,
         taskFinishedAt: state.taskFinishedAt,
@@ -963,6 +1165,7 @@
       },
       dataQuality: {
         backend: backend,
+        thresholdSource: state.thresholdSource,
         ppqPlaceholderItems: placeholderPpq,
         allowPlaceholderPpq: allowedPpqPlaceholders
       },
@@ -992,7 +1195,7 @@
   function submitSupabase(session) {
     var config = CFG.supabase || {};
     var base = String(config.url || '').replace(/\/+$/, '');
-    var table = config.table || 'bart_responses';
+    var table = config.table || 'bart_responses_v2';
     var anonKey = config.anonKey;
 
     if (!base || !anonKey) {
@@ -1175,7 +1378,7 @@
         '<div class="summary-grid">' +
           '<div class="summary-box"><div class="summary-box-value">' + CFG.bart.rounds + '</div><div class="summary-box-label">正式气球数</div></div>' +
           '<div class="summary-box"><div class="summary-box-value">' +
-            formatNumber(summary.meanPumps, 1) + '</div><div class="summary-box-label">平均充气次数</div></div>' +
+            formatNumber(summary.adjustedMeanPumps, 1) + '</div><div class="summary-box-label">调整后平均充气次数<br><span class="small">仅成功收取轮</span></div></div>' +
           '<div class="summary-box"><div class="summary-box-value">' +
             (summary.explosionCount == null ? '—' : summary.explosionCount) +
             '</div><div class="summary-box-label">爆炸气球数</div></div>' +
