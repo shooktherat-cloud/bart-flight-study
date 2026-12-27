@@ -344,9 +344,9 @@
       '<section class="screen-section"><div class="card">' +
         localBanner(placeholderPpq ? '当前 PPQ 题目仍是占位文本，仅用于查看流程。' : '') +
         '<div class="eyebrow">知情同意</div>' +
-        '<h1>心理资本与一般风险承担行为研究</h1>' +
+        '<h1>心理资本与飞行学员风险决策倾向研究</h1>' +
         '<p class="lead">' + escapeHtml(consent.program) + '</p>' +
-        '<p class="lead">你好！这是一项关于飞行技术专业学生一般风险承担行为的毕业论文研究。在开始前，请阅读以下信息。</p>' +
+        '<p class="lead">你好！这是一项关于飞行技术专业学生心理资本与风险决策倾向的毕业论文研究。在开始前，请阅读以下信息。</p>' +
         '<ul class="plain-list">' +
           '<li><strong>研究流程：</strong>先完成一份心理资本问卷（26 题），再完成气球模拟风险任务（BART）。全过程约 10–15 分钟。</li>' +
           '<li><strong>数据内容：</strong>年龄、性别、累计飞行小时区间、问卷作答、任务中的充气与停止选择及反应时，以及浏览器类型、屏幕尺寸等基础技术信息。不收集姓名、学号、手机号等直接身份信息。</li>' +

@@ -8,7 +8,7 @@
  * 4) js/ppq-items.js 中 26 道 PPQ 题目与计分规则
  */
 window.APP_CONFIG = {
-  appVersion: '2.1.3',
+  appVersion: '2.1.4',
   protocolVersion: 'V1.1-20261227',
 
   // 'local' | 'supabase' | 'custom'
@@ -34,7 +34,7 @@ window.APP_CONFIG = {
   },
 
   consent: {
-    version: '2.3',
+    version: '2.4',
     program: '飞行技术专业本科毕业论文研究',
     contact: 'shook.the.rat@gmail.com',
     ethicsApproval: '', // 如无可留空；有则填写审批号

@@ -100,7 +100,7 @@ async function main() {
     if (!response.ok) throw new Error('本地服务器返回 ' + response.status);
     return response.text();
   });
-  assert(server.includes('心理资本与一般风险承担行为研究'), '本地服务器没有返回实验首页');
+  assert(server.includes('心理资本与飞行学员风险决策倾向研究'), '本地服务器没有返回实验首页');
 
   const profileDir = path.join(os.tmpdir(), 'bart-edge-e2e-' + Date.now());
   fs.mkdirSync(profileDir, { recursive: true });
