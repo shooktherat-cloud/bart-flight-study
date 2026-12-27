@@ -34,7 +34,7 @@ create table if not exists public.bart_responses_v3 (
   age integer not null check (age >= 18 and age <= 60),
   gender text not null check (gender in ('男', '女', '不愿透露')),
   flight_hours_band text not null check (
-    flight_hours_band in ('0', '1-50', '51-100', '101-200', '201-500', '501-1000', '1000+', 'unknown')
+    flight_hours_band in ('0', '1-50', '51-100', '101-200', '201-500', '501-1000', '1001+', 'unknown')
   ),
 
   ppq_total integer,

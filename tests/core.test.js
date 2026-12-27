@@ -127,7 +127,7 @@ const session = {
   finishedAt: '2026-01-01T00:10:00.000Z',
   durationMs: 600000,
   protocolVersion: 'V1.1-20261227',
-  appVersion: '2.1.1',
+  appVersion: '2.1.2',
   consent: { version: '2.3' },
   demographics: {
     age: 20,
@@ -147,7 +147,7 @@ assert.strictEqual(row.age, 20);
 assert.strictEqual(row.gender, '女');
 assert.strictEqual(row.flight_hours_band, '51-100');
 assert.strictEqual(row.protocol_version, 'V1.1-20261227');
-assert.strictEqual(row.app_version, '2.1.1');
+assert.strictEqual(row.app_version, '2.1.2');
 assert.strictEqual(row.training_stage, undefined);
 assert.strictEqual(row.solo_hours, undefined);
 assert.strictEqual(row.simulator_experience, undefined);
