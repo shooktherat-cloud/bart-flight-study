@@ -8,7 +8,7 @@
  * 4) js/ppq-items.js 中 26 道 PPQ 题目与计分规则
  */
 window.APP_CONFIG = {
-  appVersion: '2.1.0',
+  appVersion: '2.1.1',
   protocolVersion: 'V1.1-20261227',
 
   // 'local' | 'supabase' | 'custom'
@@ -73,10 +73,12 @@ window.APP_CONFIG = {
 
   flightHoursOptions: [
     { value: '0', label: '0 小时' },
-    { value: '1-10', label: '1–10 小时' },
-    { value: '11-25', label: '11–25 小时' },
-    { value: '26-50', label: '26–50 小时' },
+    { value: '1-50', label: '1–50 小时' },
     { value: '51-100', label: '51–100 小时' },
-    { value: '100+', label: '100 小时以上' }
+    { value: '101-200', label: '101–200 小时' },
+    { value: '201-500', label: '201–500 小时' },
+    { value: '501-1000', label: '501–1000 小时' },
+    { value: '1000+', label: '1000 小时以上' },
+    { value: 'unknown', label: '不清楚' }
   ]
 };
