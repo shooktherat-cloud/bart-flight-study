@@ -322,17 +322,17 @@ async function main() {
       document.querySelector('input[name="flightHours"][value="0"]').click();
       document.getElementById('demographicsForm').requestSubmit();
     })()`);
-    await waitFor("!!document.getElementById('ppqStart')", '量表说明页');
-    await evaluate("document.getElementById('ppqStart').click()");
+    await waitFor("!!document.getElementById('scaleStart')", '量表说明页');
+    await evaluate("document.getElementById('scaleStart').click()");
 
-    for (let pageIndex = 0; pageIndex < 5; pageIndex += 1) {
-      await waitFor("document.querySelectorAll('.ppq-item').length > 0", '量表页');
+    for (let pageIndex = 0; pageIndex < 1; pageIndex += 1) {
+      await waitFor("document.querySelectorAll('.scale-item').length > 0", '量表页');
       await evaluate(`(() => {
-        document.querySelectorAll('.ppq-item').forEach((item) => {
-          const id = item.getAttribute('data-ppq-item');
+        document.querySelectorAll('.scale-item').forEach((item) => {
+          const id = item.getAttribute('data-scale-item');
           document.querySelector('input[name="' + id + '"][value="4"]').click();
         });
-        document.getElementById('ppqNext').click();
+        document.getElementById('scaleNext').click();
       })()`);
       await delay(180);
     }
@@ -395,9 +395,9 @@ async function main() {
     assert.strictEqual(post.body.age, 22);
     assert.strictEqual(post.body.gender, '男');
     assert.strictEqual(post.body.flight_hours_band, '0');
-    assert.strictEqual(post.body.protocol_version, 'V1.1-20261227');
+    assert.strictEqual(post.body.protocol_version, 'V2.0-20270102');
     assert.strictEqual(post.body.training_stage, undefined);
-    assert.strictEqual(post.body.ppq_total, 104);
+    assert.strictEqual(post.body.rtps_dss_mean, 4);
     assert.strictEqual(post.body.raw_session.bart.trials.length, 32);
     assert.strictEqual(post.body.raw_session.bart.trials.filter((trial) => trial.phase === 'test').length, 30);
     assert.strictEqual(post.body.raw_session.sessionId, post.body.session_id);

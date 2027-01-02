@@ -2,7 +2,7 @@
  * 完整流程冒烟测试：用本机 Edge（无头模式）驱动页面。
  * 前提：先在 http://127.0.0.1:8765 提供项目目录（python -m http.server 8765）。
  * 运行：node tests/ui.e2e.js
- * 说明：测试默认的 local 预览模式，PPQ 使用占位题项。
+ * 说明：测试默认的 local 预览模式，使用 RTPS 驾驶感觉寻求 7 题。
  */
 'use strict';
 
@@ -100,7 +100,7 @@ async function main() {
     if (!response.ok) throw new Error('本地服务器返回 ' + response.status);
     return response.text();
   });
-  assert(server.includes('心理资本与飞行学员风险决策倾向研究'), '本地服务器没有返回实验首页');
+  assert(server.includes('驾驶感觉寻求与风险决策倾向研究'), '本地服务器没有返回实验首页');
 
   const profileDir = path.join(os.tmpdir(), 'bart-edge-e2e-' + Date.now());
   fs.mkdirSync(profileDir, { recursive: true });
@@ -215,20 +215,20 @@ async function main() {
       document.querySelector('input[name="flightHours"][value="51-100"]').click();
       document.getElementById('demographicsForm').requestSubmit();
     })()`);
-    await waitFor("!!document.getElementById('ppqStart')", '量表说明页');
+    await waitFor("!!document.getElementById('scaleStart')", '量表说明页');
 
-    // PPQ 共 5 页（6+6+6+6+2 题）
-    await evaluate("document.getElementById('ppqStart').click()");
-    for (let pageIndex = 0; pageIndex < 5; pageIndex += 1) {
-      await waitFor("document.querySelectorAll('.ppq-item').length > 0", '量表题页 ' + (pageIndex + 1));
-      if (pageIndex === 0) await screenshot('02-ppq');
+    // RTPS 驾驶感觉寻求共 7 题，每页 7 题（1 页）
+    await evaluate("document.getElementById('scaleStart').click()");
+    for (let pageIndex = 0; pageIndex < 1; pageIndex += 1) {
+      await waitFor("document.querySelectorAll('.scale-item').length > 0", '量表题页 ' + (pageIndex + 1));
+      if (pageIndex === 0) await screenshot('02-scale');
       const result = await evaluate(`(() => {
-        document.querySelectorAll('.ppq-item').forEach((item) => {
-          const id = item.getAttribute('data-ppq-item');
+        document.querySelectorAll('.scale-item').forEach((item) => {
+          const id = item.getAttribute('data-scale-item');
           const radio = document.querySelector('input[name="' + id + '"][value="4"]');
           if (radio) radio.click();
         });
-        const next = document.getElementById('ppqNext');
+        const next = document.getElementById('scaleNext');
         if (!next) return 'no-next';
         const label = next.textContent;
         next.click();
@@ -313,16 +313,17 @@ async function main() {
     assert.strictEqual(session.demographics.soloHours, undefined);
     assert.strictEqual(session.demographics.trainingStage, undefined);
     assert.strictEqual(session.demographics.simulatorExperience, undefined);
-    assert.strictEqual(session.schemaVersion, 3);
-    assert.strictEqual(session.protocolVersion, 'V1.1-20261227');
+    assert.strictEqual(session.schemaVersion, 4);
+    assert.strictEqual(session.protocolVersion, 'V2.0-20270102');
     assert.strictEqual(session.dataQuality.thresholdSource, 'client_uniform_local');
     assert.strictEqual(session.bart.trials.length, 32);
     assert.strictEqual(testTrials.length, 30);
     assert.strictEqual(practiceTrials.length, 2);
-    assert.strictEqual(session.ppq.total, 104);
+    assert.strictEqual(session.rtpsDss.mean, 4);
+    assert.strictEqual(session.rtpsDss.itemCount, 7);
     assert.strictEqual(session.missingRequiredAtSubmit, undefined);
     assert.strictEqual(session.bart.summary.trialCount, 30);
-    assert.strictEqual(session.dataQuality.ppqPlaceholderItems, false);
+    assert.strictEqual(session.dataQuality.scalePlaceholderItems, false);
     assert(session.sessionId && session.subjectId, '应有 sessionId 与 subjectId');
     assert(session.startedAt && session.finishedAt, '应有开始与结束时间');
 
@@ -371,7 +372,7 @@ async function main() {
     console.log('E2E 全部通过');
     console.log(`被试编号：${session.subjectId}`);
     console.log(`正式气球：${testTrials.length}，爆炸：${session.bart.summary.explosionCount}，总分：${session.bart.summary.totalScore}`);
-    console.log(`PPQ 总分：${session.ppq.total}`);
+    console.log(`驾驶感觉寻求均分：${session.rtpsDss.mean}`);
     console.log('截图目录：' + screenshotDir);
   } finally {
     if (cdp && cdp.ws) {

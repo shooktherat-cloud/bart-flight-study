@@ -5,11 +5,11 @@
  * 1) backend: 'local'（本地预览，不上传） / 'supabase'（推荐，无需服务器）
  * 2) supabase.url、supabase.anonKey（只填 anon public key，绝不要填 service_role key）
  * 3) consent.contact、consent.ethicsApproval
- * 4) js/ppq-items.js 中 26 道 PPQ 题目与计分规则
+ * 4) js/rtps-dss-items.js 中 RTPS“（驾驶）感觉寻求”维度的 7 个题目与计分规则
  */
 window.APP_CONFIG = {
-  appVersion: '2.1.4',
-  protocolVersion: 'V1.1-20261227',
+  appVersion: '3.0.0',
+  protocolVersion: 'V2.0-20270102',
 
   // 'local' | 'supabase' | 'custom'
   backend: 'supabase',
@@ -34,7 +34,7 @@ window.APP_CONFIG = {
   },
 
   consent: {
-    version: '2.4',
+    version: '3.0',
     program: '飞行技术专业本科毕业论文研究',
     contact: 'shook.the.rat@gmail.com',
     ethicsApproval: '', // 如无可留空；有则填写审批号
@@ -46,12 +46,13 @@ window.APP_CONFIG = {
     ageMax: 60
   },
 
-  ppq: {
-    // 若 js/ppq-items.js 中出现占位题项，true 会在正式模式下阻止进入量表，防止误收集
+  scale: {
+    // RTPS“（驾驶）感觉寻求”因子：7题，5点计分，取7题均分作为自变量
+    // 若 js/rtps-dss-items.js 中出现占位题项，true 会在正式模式下阻止进入量表，防止误收集
     strictItems: true,
-    perPage: 6,
-    maxOption: 7,
-    optionLabels: ['完全不符合', '不符合', '有点不符合', '说不清', '有点符合', '比较符合', '完全符合']
+    perPage: 7,
+    maxOption: 5,
+    optionLabels: ['非常不符合', '比较不符合', '一般', '比较符合', '非常符合']
   },
 
   bart: {

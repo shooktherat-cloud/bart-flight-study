@@ -7,9 +7,9 @@
 
 输入：Supabase 表编辑器导出的 CSV（必须含 raw_session 列），或同内容的 JSON 数组。
 输出：
-    sessions.csv     每个被试一行（含 PPQ 与 BART 汇总）
+    sessions.csv     每个被试一行（含 RTPS 驾驶感觉寻求均分与 BART 汇总）
     trials.csv       每个气球一行（含练习；分析时筛 phase == 'test'）
-    ppq_items.csv    每个被试每题一行（含原始分与计分后分数）
+    rtps_dss_items.csv  每个被试在7个因子上每题一行（含原始分与计分后分数）
 """
 from __future__ import annotations
 
@@ -66,12 +66,11 @@ def build_tables(df: pd.DataFrame):
             continue
 
         demographics = raw.get("demographics") or {}
-        ppq = raw.get("ppq") or {}
+        dss = raw.get("rtpsDss") or {}
         bart = raw.get("bart") or {}
         summary = bart.get("summary") or {}
-        dimensions = ppq.get("dimensions") or {}
-        responses = ppq.get("responses") or {}
-        item_scores = ppq.get("itemScores") or {}
+        responses = dss.get("responses") or {}
+        item_scores = dss.get("itemScores") or {}
 
         subject_id = first_value(raw.get("subjectId"), row.get("subject_id"))
         session_id = first_value(raw.get("sessionId"), row.get("session_id"))
@@ -87,18 +86,8 @@ def build_tables(df: pd.DataFrame):
                 "flight_hours_band": first_value(
                     demographics.get("flightHours"), row.get("flight_hours_band")
                 ),
-                "ppq_total": first_value(ppq.get("total"), row.get("ppq_total")),
-                "ppq_mean": ppq.get("mean"),
-                "ppq_self_efficacy": first_value(
-                    dimensions.get("selfEfficacy"), row.get("ppq_self_efficacy")
-                ),
-                "ppq_hope": first_value(dimensions.get("hope"), row.get("ppq_hope")),
-                "ppq_resilience": first_value(
-                    dimensions.get("resilience"), row.get("ppq_resilience")
-                ),
-                "ppq_optimism": first_value(
-                    dimensions.get("optimism"), row.get("ppq_optimism")
-                ),
+                "rtps_dss_mean": first_value(dss.get("mean"), row.get("rtps_dss_mean")),
+                "rtps_dss_item_count": dss.get("itemCount"),
                 "total_score": first_value(summary.get("totalScore"), row.get("total_score")),
                 "mean_pumps": first_value(summary.get("meanPumps"), row.get("mean_pumps")),
                 "adjusted_mean_pumps": first_value(
@@ -124,8 +113,8 @@ def build_tables(df: pd.DataFrame):
                 "finished_at": raw.get("finishedAt"),
                 "duration_ms": raw.get("durationMs"),
                 "backend": (raw.get("dataQuality") or {}).get("backend"),
-                "ppq_placeholder_items": (raw.get("dataQuality") or {}).get(
-                    "ppqPlaceholderItems"
+                "rtps_dss_placeholder_items": (raw.get("dataQuality") or {}).get(
+                    "scalePlaceholderItems"
                 ),
             }
         )
@@ -163,7 +152,7 @@ def build_tables(df: pd.DataFrame):
                 }
             )
 
-        item_map = ppq.get("itemMap") or []
+        item_map = dss.get("itemMap") or []
         if item_map:
             for entry in item_map:
                 item_id = entry.get("id")
@@ -175,44 +164,10 @@ def build_tables(df: pd.DataFrame):
                         "session_id": session_id,
                         "order": entry.get("order"),
                         "item_id": item_id,
+                        "original_item_number": entry.get("originalNumber"),
                         "dimension": entry.get("dimension"),
                         "reverse": entry.get("reverse"),
                         "raw_response": response,
-                        "scored_response": scored,
-                    }
-                )
-        else:
-            # 兼容缺少 itemMap 的数据：按 PPQ 题序推断维度（1–14 交替，15–26 交替）
-            dimension_by_order = []
-            for order in range(1, 27):
-                if order <= 14:
-                    dimension_by_order.append("selfEfficacy" if order % 2 == 1 else "resilience")
-                else:
-                    dimension_by_order.append("hope" if order % 2 == 1 else "optimism")
-            reverse_items = set(ppq.get("reverseItems") or [])
-            max_option = ppq.get("scaleMax") or 7
-            for order, item_id in enumerate(
-                sorted(responses.keys(), key=lambda key: int("".join(ch for ch in str(key) if ch.isdigit()) or 0)),
-                start=1,
-            ):
-                raw_response = responses.get(item_id)
-                is_reverse = item_id in reverse_items
-                scored = (
-                    (max_option + 1 - raw_response)
-                    if is_reverse and raw_response is not None
-                    else raw_response
-                )
-                items.append(
-                    {
-                        "subject_id": subject_id,
-                        "session_id": session_id,
-                        "order": order,
-                        "item_id": item_id,
-                        "dimension": dimension_by_order[order - 1]
-                        if order <= len(dimension_by_order)
-                        else None,
-                        "reverse": is_reverse,
-                        "raw_response": raw_response,
                         "scored_response": scored,
                     }
                 )
@@ -237,12 +192,12 @@ def main():
     sessions, trials, items = build_tables(df)
     sessions.to_csv(output_dir / "sessions.csv", index=False, encoding="utf-8-sig")
     trials.to_csv(output_dir / "trials.csv", index=False, encoding="utf-8-sig")
-    items.to_csv(output_dir / "ppq_items.csv", index=False, encoding="utf-8-sig")
+    items.to_csv(output_dir / "rtps_dss_items.csv", index=False, encoding="utf-8-sig")
 
     print(f"已输出到 {output_dir.resolve()}")
     print(f"被试数（sessions）：{len(sessions)}")
     print(f"气球 trial 数（trials）：{len(trials)}")
-    print(f"PPQ 题目行数（ppq_items）：{len(items)}")
+    print(f"RTPS 驾驶感觉寻求题目行数（rtps_dss_items）：{len(items)}")
 
 
 if __name__ == "__main__":

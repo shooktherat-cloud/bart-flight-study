@@ -8,33 +8,24 @@ const vm = require('vm');
 
 const core = require('../js/core.js');
 
-function loadPpqItems() {
-  const code = fs.readFileSync(path.join(__dirname, '../js/ppq-items.js'), 'utf8');
+function loadRtpsItems() {
+  const code = fs.readFileSync(path.join(__dirname, '../js/rtps-dss-items.js'), 'utf8');
   const sandbox = { window: {} };
   vm.runInNewContext(code, sandbox);
-  return sandbox.window.PPQ_ITEMS;
+  return sandbox.window.RTPS_ITEMS;
 }
 
-const items = loadPpqItems();
+const items = loadRtpsItems();
 
-assert.strictEqual(items.length, 26, 'PPQ 应有 26 题');
-assert.strictEqual(new Set(items.map((item) => item.id)).size, 26, '题项 id 应唯一');
-
-const counts = {};
-items.forEach((item) => {
-  counts[item.dimension] = (counts[item.dimension] || 0) + 1;
-});
-assert.deepStrictEqual(counts, {
-  selfEfficacy: 7,
-  hope: 6,
-  resilience: 7,
-  optimism: 6
-}, '四个维度应分别为 7、6、7、6 题');
-
-const reverseOrders = Array.from(items
-  .map((item, index) => (item.reverse ? index + 1 : null))
-  .filter(Boolean));
-assert.deepStrictEqual(reverseOrders, [8, 10, 12, 14, 25], '反向题位置应为 8、10、12、14、25');
+assert.strictEqual(items.length, 7, 'RTPS 驾驶感觉寻求因子应有 7 题');
+assert.strictEqual(new Set(items.map((item) => item.id)).size, 7, '题项 id 应唯一');
+assert.deepStrictEqual(
+  Array.from(items, (item) => item.originalNumber),
+  [8, 9, 10, 11, 12, 13, 14],
+  '应使用 RTPS 原量表的第 8–14 题'
+);
+assert(items.every((item) => item.dimension === 'drivingSensationSeeking'), '只能使用驾驶感觉寻求因子');
+assert(items.every((item) => item.reverse === false), '原文未报告该因子含反向题');
 
 assert.strictEqual(core.hasPlaceholderItems(items), false, '正式题目不应被识别为占位');
 assert.strictEqual(
@@ -87,33 +78,31 @@ const noCashout = core.summarizeTrials([
 ]);
 assert.strictEqual(noCashout.adjustedMeanPumps, null, '没有成功收取轮时调整后均值应为缺失');
 
-// ---- PPQ 计分 ----
+// ---- RTPS 驾驶感觉寻求计分（7题均分）----
 const responses = {};
-items.forEach((item) => { responses[item.id] = 6; });
-const score = core.scorePpq(items, responses, 7);
-assert.strictEqual(score.dimensions.selfEfficacy, 42);
-assert.strictEqual(score.dimensions.resilience, 26);
-assert.strictEqual(score.dimensions.hope, 32);
-assert.strictEqual(score.dimensions.optimism, 36);
-// 反向题 8/10/12/14/25：原始 6 分（7 点量表）-> 计分 2 分，共少 4×5=20 分
-assert.strictEqual(score.total, 156 - 20);
-assert.strictEqual(score.itemScores.ppq08, 2);
-assert.strictEqual(score.itemScores.ppq10, 2);
-assert.strictEqual(score.itemScores.ppq12, 2);
-assert.strictEqual(score.itemScores.ppq14, 2);
-assert.strictEqual(score.itemScores.ppq25, 2);
-assert.deepStrictEqual(score.dimensionMeans, {
-  selfEfficacy: 6,
-  resilience: 3.7143,
-  hope: 5.3333,
-  optimism: 6
-});
+items.forEach((item) => { responses[item.id] = 4; });
+const score = core.scoreRtpsDss(items, responses, 5);
+assert.strictEqual(score.itemCount, 7);
+assert.strictEqual(score.mean, 4);
+assert.strictEqual(score.total, undefined, '不计算全量表总分，只报告因子均分');
+assert.strictEqual(score.dimensions, undefined, '不计算其他三个因子');
+assert.deepStrictEqual(
+  Object.values(score.itemScores),
+  [4, 4, 4, 4, 4, 4, 4]
+);
+
+const varied = {};
+items.forEach((item, index) => { varied[item.id] = [1, 2, 3, 4, 5, 1, 5][index]; });
+const variedScore = core.scoreRtpsDss(items, varied, 5);
+assert.strictEqual(variedScore.mean, 3, '7题均分应为3');
+assert.strictEqual(variedScore.itemScores.rpts14, 5);
 
 assert.throws(() => {
   const incomplete = { ...responses };
-  delete incomplete.ppq01;
-  core.scorePpq(items, incomplete, 7);
+  delete incomplete.rpts08;
+  core.scoreRtpsDss(items, incomplete, 5);
 }, /未完整作答/);
+assert.throws(() => core.scoreRtpsDss([], {}, 5), /题目为空/);
 
 // ---- ID 与 Supabase 行映射 ----
 const id = core.makeSubjectId('FLT', () => 0.5);
@@ -126,18 +115,15 @@ const session = {
   startedAt: '2026-01-01T00:00:00.000Z',
   finishedAt: '2026-01-01T00:10:00.000Z',
   durationMs: 600000,
-  protocolVersion: 'V1.1-20261227',
-  appVersion: '2.1.4',
-  consent: { version: '2.3' },
+  protocolVersion: 'V2.0-20270102',
+  appVersion: '3.0.0',
+  consent: { version: '3.0' },
   demographics: {
     age: 20,
     gender: '女',
     flightHours: '51-100'
   },
-  ppq: {
-    total: score.total,
-    dimensions: score.dimensions
-  },
+  rtpsDss: { mean: variedScore.mean },
   bart: { summary }
 };
 const row = core.toSupabaseRow(session);
@@ -146,12 +132,13 @@ assert.strictEqual(row.subject_id, 'FLT-1');
 assert.strictEqual(row.age, 20);
 assert.strictEqual(row.gender, '女');
 assert.strictEqual(row.flight_hours_band, '51-100');
-assert.strictEqual(row.protocol_version, 'V1.1-20261227');
-assert.strictEqual(row.app_version, '2.1.4');
+assert.strictEqual(row.protocol_version, 'V2.0-20270102');
+assert.strictEqual(row.app_version, '3.0.0');
 assert.strictEqual(row.training_stage, undefined);
 assert.strictEqual(row.solo_hours, undefined);
 assert.strictEqual(row.simulator_experience, undefined);
-assert.strictEqual(row.ppq_total, score.total);
+assert.strictEqual(row.rtps_dss_mean, 3);
+assert.strictEqual(row.ppq_total, undefined, '旧 PPQ 字段不应再写入');
 assert.strictEqual(row.total_score, 12);
 assert.strictEqual(row.mean_pumps, 5.3333);
 assert.strictEqual(row.adjusted_mean_pumps, 6);

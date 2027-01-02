@@ -1,5 +1,5 @@
--- V1.1（2026-12-27）：可直接粘贴到 Supabase SQL Editor 运行，并按结果区的下载按钮导出 CSV。
--- 分析主表：public.bart_responses_v3（V1.0 的 v2 与更早的 bart_responses 仅作历史记录，不纳入）。
+-- V2.0（2027-01-02）：可直接粘贴到 Supabase SQL Editor 运行，并按结果区的下载按钮导出 CSV。
+-- 分析主表：public.bart_responses_v3（表名沿用；V2.0 自变量为 RTPS 驾驶感觉寻求7题均分）。
 -- 逐轮数据的完整版本在 raw_session 里；bart_trials 只是中断/异常排查用的逐轮日志。
 
 -- 1) 被试级（每次完整提交一行）
@@ -12,11 +12,7 @@ select
   age,
   gender,
   flight_hours_band,
-  ppq_total,
-  ppq_self_efficacy,
-  ppq_hope,
-  ppq_resilience,
-  ppq_optimism,
+  rtps_dss_mean,
   total_score,
   mean_pumps,
   adjusted_mean_pumps,
@@ -39,7 +35,7 @@ select
   r.age,
   r.gender,
   r.flight_hours_band,
-  r.ppq_total,
+  r.rtps_dss_mean,
   (t.elem->>'phase') as phase,
   (t.elem->>'round')::int as round,
   (t.elem->>'trialId') as trial_id,
@@ -60,23 +56,24 @@ cross join lateral jsonb_array_elements(r.raw_session->'bart'->'trials')
   with ordinality as t(elem, ord)
 order by r.created_at, t.ord;
 
--- 3) PPQ 题目级（每个被试每题一行，可用于信度/验证性因素分析）
+-- 3) RTPS（驾驶）感觉寻求题目级（每个被试在7个因子上每题一行，可用于信度/描述分析）
 select
   r.subject_id,
   r.session_id,
   (m.elem->>'order')::int as item_order,
   (m.elem->>'id') as item_id,
+  (m.elem->>'originalNumber')::int as original_item_number,
   (m.elem->>'dimension') as dimension,
   (m.elem->>'reverse')::boolean as reverse,
-  (r.raw_session->'ppq'->'responses'->>(m.elem->>'id'))::int as raw_response,
-  (r.raw_session->'ppq'->'itemScores'->>(m.elem->>'id'))::int as scored_response
+  (r.raw_session->'rtpsDss'->'responses'->>(m.elem->>'id'))::int as raw_response,
+  (r.raw_session->'rtpsDss'->'itemScores'->>(m.elem->>'id'))::int as scored_response
 from public.bart_responses_v3 r
-cross join lateral jsonb_array_elements(r.raw_session->'ppq'->'itemMap') as m(elem)
+cross join lateral jsonb_array_elements(r.raw_session->'rtpsDss'->'itemMap') as m(elem)
 order by r.created_at, (m.elem->>'order')::int;
 
 -- 4) 逐轮日志（用于检查中断、异常会话、重复或缺失的轮次）
 --    完整被试的最终分析优先用上面的 raw_session trials；本表可辅助核对。
---    bart_trials 中保留了 V1.0 的旧记录，这里只导出 V1.1（上限32）记录。
+--    bart_trials 中保留了历史版本记录，这里只导出当前 V2.0（上限32）记录。
 select
   subject_id,
   session_id,
@@ -93,10 +90,10 @@ select
   pump_times_ms,
   created_at
 from public.bart_trials
-where protocol_version = 'V1.1-20261227'
+where protocol_version = 'V2.0-20270102'
 order by created_at, session_id, trial_number;
 
--- 5) 服务器端阈值审计表（仅当前 V1.1；每个 session 应恰好 30 行，1..32 均为整数）
+-- 5) 服务器端阈值审计表（仅当前 V2.0；每个 session 应恰好 30 行，1..32 均为整数）
 select
   t.session_id,
   t.subject_id,

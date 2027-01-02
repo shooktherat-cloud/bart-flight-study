@@ -507,18 +507,18 @@ a {
   font-weight: 750;
 }
 
-.ppq-item {
+.scale-item {
   padding: 15px 16px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: #f9fbfe;
 }
 
-.ppq-item + .ppq-item {
+.scale-item + .scale-item {
   margin-top: 12px;
 }
 
-.ppq-question {
+.scale-question {
   display: flex;
   gap: 8px;
   margin-bottom: 12px;
@@ -526,7 +526,7 @@ a {
   line-height: 1.55;
 }
 
-.ppq-number {
+.scale-number {
   flex: 0 0 auto;
   color: var(--muted);
   font-weight: 650;
@@ -587,13 +587,13 @@ a {
   outline-offset: 2px;
 }
 
-.ppq-nav {
+.scale-nav {
   display: flex;
   gap: 12px;
   margin-top: 20px;
 }
 
-.ppq-nav .btn {
+.scale-nav .btn {
   flex: 1 1 0;
 }
 

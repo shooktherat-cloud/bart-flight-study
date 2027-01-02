@@ -4,8 +4,7 @@
 
   var CFG = window.APP_CONFIG;
   var CORE = window.BartCore;
-  var ITEMS = window.PPQ_ITEMS || [];
-  var DIM_LABELS = window.PPQ_DIMENSIONS || {};
+  var ITEMS = window.RTPS_ITEMS || [];
 
   var screenEl = document.getElementById('screen');
   var headerProgress = document.getElementById('headerProgress');
@@ -17,9 +16,9 @@
   var query = new URLSearchParams(window.location.search);
   var backend = CFG.backend;
   var isLocal = backend === 'local';
-  var placeholderPpq = CORE.hasPlaceholderItems(ITEMS);
+  var placeholderScale = CORE.hasPlaceholderItems(ITEMS);
   var urlSubjectId = CORE.normalizeSubjectId(query.get(CFG.subjectId.param));
-  var allowedPpqPlaceholders = isLocal || !CFG.ppq.strictItems;
+  var allowedScalePlaceholders = isLocal || !CFG.scale.strictItems;
 
   var KEYS = {
     subjectId: 'bart_subject_id_v1',
@@ -44,9 +43,9 @@
       gender: '',
       flightHours: ''
     },
-    ppqResponses: {},
-    ppqPage: 0,
-    ppqScore: null,
+    scaleResponses: {},
+    scalePage: 0,
+    scaleScore: null,
     trials: [],
     phase: 'practice',
     roundIndex: 0,
@@ -181,20 +180,24 @@
       if (/请填写/.test(CFG.consent.contact || '')) {
         errors.push('尚未填写研究者联系方式（consent.contact）。');
       }
-      if (CFG.ppq.strictItems && placeholderPpq) {
-        errors.push('js/ppq-items.js 中仍是占位题目；请替换为获授权的中文版 26 道题目。');
+      if (CFG.scale.strictItems && placeholderScale) {
+        errors.push('js/rtps-dss-items.js 中仍是占位题目；请替换为 RTPS 中“（驾驶）感觉寻求”因子的 7 个正式题目。');
       }
     }
 
-    if (ITEMS.length !== 26) {
-      errors.push('PPQ 题项数量应为 26，当前为 ' + ITEMS.length + '。');
+    if (ITEMS.length !== 7) {
+      errors.push('RTPS 驾驶感觉寻求题项数量应为 7，当前为 ' + ITEMS.length + '。');
     }
     var emptyText = ITEMS.some(function (item) { return !String(item.text || '').trim(); });
-    if (emptyText) errors.push('PPQ 题项中存在空白题目。');
+    if (emptyText) errors.push('RTPS 驾驶感觉寻求题项中存在空白题目。');
     var invalidItem = ITEMS.some(function (item) {
       return !item.id || !item.dimension;
     });
-    if (invalidItem) errors.push('PPQ 题项缺少 id 或 dimension 字段。');
+    if (invalidItem) errors.push('RTPS 驾驶感觉寻求题项缺少 id 或 dimension 字段。');
+    var wrongDimension = ITEMS.some(function (item) {
+      return item.dimension !== 'drivingSensationSeeking';
+    });
+    if (wrongDimension) errors.push('RTPS 驾驶感觉寻求题目的 dimension 应为 drivingSensationSeeking。');
 
     return errors;
   }
@@ -258,13 +261,13 @@
         setProgress(true, '基本信息', 6);
         renderDemographics();
         break;
-      case 'ppqIntro':
-        setProgress(true, '心理资本量表', 10);
-        renderPpqIntro();
+      case 'scaleIntro':
+      setProgress(true, '驾驶感觉寻求问卷', 10);
+        renderScaleIntro();
         break;
-      case 'ppq':
-        setProgress(true, '心理资本量表 ' + (state.ppqPage + 1) + ' / ' + ppqPageCount(), 10 + ((state.ppqPage + 1) / ppqPageCount()) * 40);
-        renderPpq();
+      case 'scale':
+      setProgress(true, '驾驶感觉寻求问卷 ' + (state.scalePage + 1) + ' / ' + scalePageCount(), 10 + ((state.scalePage + 1) / scalePageCount()) * 40);
+        renderScale();
         break;
       case 'taskIntro':
         setProgress(true, '气球任务说明', 55);
@@ -342,13 +345,13 @@
 
     screenEl.innerHTML =
       '<section class="screen-section"><div class="card">' +
-        localBanner(placeholderPpq ? '当前 PPQ 题目仍是占位文本，仅用于查看流程。' : '') +
+        localBanner(placeholderScale ? '当前量表题目仍是占位文本，仅用于查看流程。' : '') +
         '<div class="eyebrow">知情同意</div>' +
-        '<h1>心理资本与飞行学员风险决策倾向研究</h1>' +
+        '<h1>驾驶感觉寻求对飞行学员风险决策倾向的影响</h1>' +
         '<p class="lead">' + escapeHtml(consent.program) + '</p>' +
-        '<p class="lead">你好！这是一项关于飞行技术专业学生心理资本与风险决策倾向的毕业论文研究。在开始前，请阅读以下信息。</p>' +
+        '<p class="lead">你好！这是一项关于飞行学员驾驶感觉寻求与风险决策倾向的毕业论文研究。在开始前，请阅读以下信息。</p>' +
         '<ul class="plain-list">' +
-          '<li><strong>研究流程：</strong>先完成一份心理资本问卷（26 题），再完成气球模拟风险任务（BART）。全过程约 10–15 分钟。</li>' +
+          '<li><strong>研究流程：</strong>先完成一份驾驶感觉寻求问卷（RTPS 中“（驾驶）感觉寻求”因子的 7 个题目，5 点计分），再完成气球模拟风险任务（BART）。全过程约 10–15 分钟。</li>' +
           '<li><strong>数据内容：</strong>年龄、性别、累计飞行小时区间、问卷作答、任务中的充气与停止选择及反应时，以及浏览器类型、屏幕尺寸等基础技术信息。不收集姓名、学号、手机号等直接身份信息。</li>' +
           '<li><strong>匿名与保密：</strong>作答以匿名编号保存。' + escapeHtml(consent.storageNotice || '') + '</li>' +
           '<li><strong>自愿参与：</strong>你可以随时关闭页面退出，不会产生任何不利影响。若在完成前关闭或刷新页面，本次会话将中止；系统可能保留已完成的正式轮次记录，仅用于数据完整性检查和无效数据处理，不纳入完整样本分析。</li>' +
@@ -457,54 +460,54 @@
       state.demographics.age = age;
       state.demographics.gender = genderInput.value;
       state.demographics.flightHours = hoursInput.value;
-      state.ppqPage = 0;
-      state.stage = 'ppqIntro';
+      state.scalePage = 0;
+      state.stage = 'scaleIntro';
       render();
     });
   }
 
-  /* ---------------- 心理资本量表 ---------------- */
+  /* ---------------- 驾驶感觉寻求问卷（RTPS-DSS） ---------------- */
 
-  function ppqPageCount() {
-    return Math.max(1, Math.ceil(ITEMS.length / CFG.ppq.perPage));
+  function scalePageCount() {
+    return Math.max(1, Math.ceil(ITEMS.length / CFG.scale.perPage));
   }
 
-  function renderPpqIntro() {
+  function renderScaleIntro() {
     var warning = '';
-    if (placeholderPpq) {
+    if (placeholderScale) {
       warning = isLocal
-        ? '<div class="callout callout-warn">当前 PPQ 题目仍是占位文本。本地预览可以继续体验流程，但这份数据不能用于正式分析。</div>'
-        : '<div class="callout callout-danger">PPQ 题目仍是占位文本。当前配置允许继续，但正式数据将无效，请在收集前替换题目。</div>';
+        ? '<div class="callout callout-warn">当前量表题目仍是占位文本。本地预览可以继续体验流程，但这份数据不能用于正式分析。</div>'
+        : '<div class="callout callout-danger">当前量表题目仍是占位文本。当前配置允许继续，但正式数据将无效，请在收集前替换题目。</div>';
     }
 
     screenEl.innerHTML =
       '<section class="screen-section"><div class="card card-narrow">' +
         (isLocal ? localBanner() : '') +
         warning +
-        '<div class="eyebrow">心理资本量表</div>' +
+        '<div class="eyebrow">驾驶感觉寻求问卷</div>' +
         '<h1>请评价下列描述与你相符的程度</h1>' +
-        '<p class="lead">下面共有 ' + ITEMS.length + ' 个陈述。请根据你平时的情况，选择最符合的一项。没有对错之分，也不必反复斟酌。</p>' +
-        '<div class="callout"><strong>计分方向：</strong>1 = 完全不符合，2 = 不符合，3 = 有点不符合，4 = 说不清，5 = 有点符合，6 = 比较符合，7 = 完全符合。</div>' +
-        '<p class="muted small">分 ' + ppqPageCount() + ' 页呈现。完成后进入气球任务。</p>' +
+        '<p class="lead">下面共有 ' + ITEMS.length + ' 个陈述。请根据你在驾驶或飞行情境中的真实感受，选择最符合的一项。没有对错之分，也不必反复斟酌。</p>' +
+        '<div class="callout"><strong>计分方向：</strong>1 = 非常不符合，2 = 比较不符合，3 = 一般，4 = 比较符合，5 = 非常符合。</div>' +
+        '<p class="muted small">本问卷呈现 RTPS 中“（驾驶）感觉寻求”因子的 7 个题目；得分越高，表示在驾驶/飞行情境中追求刺激与冒险的倾向越强。完成后进入气球任务。</p>' +
         '<div class="btn-row">' +
-          '<button class="btn btn-primary btn-lg" id="ppqStart" type="button">开始填写</button>' +
+          '<button class="btn btn-primary btn-lg" id="scaleStart" type="button">开始填写</button>' +
         '</div>' +
       '</div></section>';
 
-    document.getElementById('ppqStart').addEventListener('click', function () {
-      state.ppqPage = 0;
-      state.stage = 'ppq';
+    document.getElementById('scaleStart').addEventListener('click', function () {
+      state.scalePage = 0;
+      state.stage = 'scale';
       render();
     });
   }
 
-  function renderPpq() {
-    var pageSize = CFG.ppq.perPage;
-    var pages = ppqPageCount();
-    state.ppqPage = Math.max(0, Math.min(state.ppqPage, pages - 1));
-    var start = state.ppqPage * pageSize;
+  function renderScale() {
+    var pageSize = CFG.scale.perPage;
+    var pages = scalePageCount();
+    state.scalePage = Math.max(0, Math.min(state.scalePage, pages - 1));
+    var start = state.scalePage * pageSize;
     var pageItems = ITEMS.slice(start, start + pageSize);
-    var labels = CFG.ppq.optionLabels || ['完全不符合', '不符合', '有点不符合', '说不清', '有点符合', '比较符合', '完全符合'];
+    var labels = CFG.scale.optionLabels || ['非常不符合', '比较不符合', '一般', '比较符合', '非常符合'];
 
     var legend = labels.map(function (label, index) {
       return '<span><strong>' + (index + 1) + '</strong> ' + escapeHtml(label) + '</span>';
@@ -513,8 +516,8 @@
     var itemsHtml = pageItems.map(function (item, localIndex) {
       var globalNumber = start + localIndex + 1;
       var options = [];
-      for (var value = 1; value <= CFG.ppq.maxOption; value += 1) {
-        var checked = Number(state.ppqResponses[item.id]) === value ? ' checked' : '';
+      for (var value = 1; value <= CFG.scale.maxOption; value += 1) {
+        var checked = Number(state.scaleResponses[item.id]) === value ? ' checked' : '';
         options.push(
           '<label class="likert-option">' +
             '<input type="radio" name="' + escapeHtml(item.id) + '" value="' + value + '" data-item="' +
@@ -523,51 +526,51 @@
           '</label>'
         );
       }
-      return '<div class="ppq-item" data-ppq-item="' + escapeHtml(item.id) + '">' +
-        '<div class="ppq-question"><span class="ppq-number">' + globalNumber + '.</span><span>' + escapeHtml(item.text) + '</span></div>' +
+      return '<div class="scale-item" data-scale-item="' + escapeHtml(item.id) + '">' +
+        '<div class="scale-question"><span class="scale-number">' + globalNumber + '.</span><span>' + escapeHtml(item.text) + '</span></div>' +
         '<div class="likert-row" role="radiogroup" aria-label="第 ' + globalNumber + ' 题">' + options.join('') + '</div>' +
       '</div>';
     }).join('');
 
     screenEl.innerHTML =
       '<section class="screen-section"><div class="card">' +
-        '<div class="eyebrow">心理资本量表</div>' +
-        '<div class="page-indicator">第 ' + (state.ppqPage + 1) + ' / ' + pages + ' 页</div>' +
+        '<div class="eyebrow">驾驶感觉寻求问卷</div>' +
+        '<div class="page-indicator">第 ' + (state.scalePage + 1) + ' / ' + pages + ' 页</div>' +
         '<div class="scale-legend">' + legend + '</div>' +
         itemsHtml +
-        '<div class="field-error" id="ppqError" role="alert" hidden></div>' +
-        '<div class="ppq-nav">' +
-          '<button class="btn btn-ghost" id="ppqPrev" type="button"' + (state.ppqPage === 0 ? ' disabled' : '') + '>上一页</button>' +
-          '<button class="btn btn-primary" id="ppqNext" type="button">' +
-            (state.ppqPage === pages - 1 ? '完成量表' : '下一页') +
+        '<div class="field-error" id="scaleError" role="alert" hidden></div>' +
+        '<div class="scale-nav">' +
+          '<button class="btn btn-ghost" id="scalePrev" type="button"' + (state.scalePage === 0 ? ' disabled' : '') + '>上一页</button>' +
+          '<button class="btn btn-primary" id="scaleNext" type="button">' +
+            (state.scalePage === pages - 1 ? '完成问卷' : '下一页') +
           '</button>' +
         '</div>' +
       '</div></section>';
 
     var card = screenEl.querySelector('.card');
-    var errorEl = document.getElementById('ppqError');
+    var errorEl = document.getElementById('scaleError');
 
     card.addEventListener('change', function (event) {
       var target = event.target;
       if (!target || target.type !== 'radio') return;
       var itemId = target.getAttribute('data-item');
       if (!itemId) return;
-      state.ppqResponses[itemId] = Number(target.value);
+      state.scaleResponses[itemId] = Number(target.value);
       errorEl.hidden = true;
       errorEl.textContent = '';
     });
 
-    document.getElementById('ppqPrev').addEventListener('click', function () {
-      if (state.ppqPage > 0) {
-        state.ppqPage -= 1;
+    document.getElementById('scalePrev').addEventListener('click', function () {
+      if (state.scalePage > 0) {
+        state.scalePage -= 1;
         render();
       }
     });
 
-    document.getElementById('ppqNext').addEventListener('click', function () {
+    document.getElementById('scaleNext').addEventListener('click', function () {
       var missing = pageItems.filter(function (item) {
-        var answer = Number(state.ppqResponses[item.id]);
-        return !(answer >= 1 && answer <= CFG.ppq.maxOption);
+        var answer = Number(state.scaleResponses[item.id]);
+        return !(answer >= 1 && answer <= CFG.scale.maxOption);
       });
 
       if (missing.length > 0) {
@@ -579,28 +582,28 @@
         return;
       }
 
-      if (state.ppqPage < pages - 1) {
-        state.ppqPage += 1;
+      if (state.scalePage < pages - 1) {
+        state.scalePage += 1;
         render();
         return;
       }
 
       var allMissing = [];
       ITEMS.forEach(function (item) {
-        var answer = Number(state.ppqResponses[item.id]);
-        if (!(answer >= 1 && answer <= CFG.ppq.maxOption)) allMissing.push(item);
+        var answer = Number(state.scaleResponses[item.id]);
+        if (!(answer >= 1 && answer <= CFG.scale.maxOption)) allMissing.push(item);
       });
       if (allMissing.length > 0) {
         var firstIndex = ITEMS.indexOf(allMissing[0]);
-        state.ppqPage = Math.floor(firstIndex / pageSize);
+        state.scalePage = Math.floor(firstIndex / pageSize);
         render();
         return;
       }
 
       try {
-        state.ppqScore = CORE.scorePpq(ITEMS, state.ppqResponses, CFG.ppq.maxOption);
+        state.scaleScore = CORE.scoreRtpsDss(ITEMS, state.scaleResponses, CFG.scale.maxOption);
       } catch (error) {
-        errorEl.textContent = '量表计分失败：' + (error.message || String(error));
+        errorEl.textContent = '问卷计分失败：' + (error.message || String(error));
         errorEl.hidden = false;
         return;
       }
@@ -1057,17 +1060,17 @@
     if (state.demographics.age == null) failed.push('age');
     if (!state.demographics.gender) failed.push('gender');
     if (!state.demographics.flightHours) failed.push('flightHours');
-    if (!state.ppqScore) failed.push('ppq');
+    if (!state.scaleScore) failed.push('rtpsDss');
 
     return {
-      schemaVersion: 3,
+      schemaVersion: 4,
       appVersion: CFG.appVersion,
       protocolVersion: CFG.protocolVersion,
       sessionId: state.sessionId,
       subjectId: state.subjectId,
       consent: {
         agreed: true,
-        version: CFG.consent.version || '2.0',
+        version: CFG.consent.version || '3.0',
         at: state.consentAt
       },
       startedAt: state.startedAt,
@@ -1078,26 +1081,25 @@
         gender: state.demographics.gender || null,
         flightHours: state.demographics.flightHours
       },
-      ppq: {
-        instrument: 'PPQ',
+      rtpsDss: {
+        instrument: 'RTPS-DSS',
+        source: 'RTPS（汪磊、线媛媛、高杉，2024）中的“（驾驶）感觉寻求”因子',
         itemCount: ITEMS.length,
         scaleMin: 1,
-        scaleMax: CFG.ppq.maxOption,
-        responses: state.ppqResponses,
+        scaleMax: CFG.scale.maxOption,
+        responses: state.scaleResponses,
         reverseItems: ITEMS.filter(function (item) { return item.reverse; }).map(function (item) { return item.id; }),
         itemMap: ITEMS.map(function (item, index) {
           return {
             order: index + 1,
             id: item.id,
+            originalNumber: item.originalNumber,
             dimension: item.dimension,
             reverse: Boolean(item.reverse)
           };
         }),
-        itemScores: state.ppqScore ? state.ppqScore.itemScores : null,
-        total: state.ppqScore ? state.ppqScore.total : null,
-        mean: state.ppqScore ? state.ppqScore.mean : null,
-        dimensions: state.ppqScore ? state.ppqScore.dimensions : null,
-        dimensionMeans: state.ppqScore ? state.ppqScore.dimensionMeans : null
+        itemScores: state.scaleScore ? state.scaleScore.itemScores : null,
+        mean: state.scaleScore ? state.scaleScore.mean : null
       },
       bart: {
         config: {
@@ -1129,8 +1131,8 @@
       dataQuality: {
         backend: backend,
         thresholdSource: state.thresholdSource,
-        ppqPlaceholderItems: placeholderPpq,
-        allowPlaceholderPpq: allowedPpqPlaceholders
+        scalePlaceholderItems: placeholderScale,
+        allowPlaceholderScale: allowedScalePlaceholders
       },
       missingRequiredAtSubmit: failed.length ? failed : undefined
     };
@@ -1330,7 +1332,7 @@
 
     screenEl.innerHTML =
       '<section class="screen-section"><div class="card card-narrow">' +
-        (isLocal ? localBanner(placeholderPpq ? '本次 PPQ 题为占位文本。' : '') : '') +
+      (isLocal ? localBanner(placeholderScale ? '本次量表题目为占位文本。' : '') : '') +
         '<div class="result-hero">' +
           '<div class="success-badge" aria-hidden="true">✓</div>' +
           '<h1>' + title + '</h1>' +

@@ -89,44 +89,31 @@
   }
 
   /**
-   * PPQ 计分。options 为每题 1..maxOption。
-   * 返回总分的原始和（sum）、均分以及四个维度（和与均分）。
+   * RTPS“（驾驶）感觉寻求”因子计分。
+   * 仅对该因子的项目按 1..maxOption 计分，取项目均分作为自变量。
+   * 原文未报告该因子含反向题；如后续核对出反向题，需在此按 reverse 处理。
    */
-  function scorePpq(items, responses, maxOption) {
-    const maximum = maxOption || 7;
+  function scoreRtpsDss(items, responses, maxOption) {
+    const maximum = maxOption || 5;
     const itemScores = {};
-    const dimensions = {};
-    const dimensionCounts = {};
     let total = 0;
 
     (items || []).forEach(function (item) {
       const raw = Number(responses && responses[item.id]);
       if (!Number.isFinite(raw) || raw < 1 || raw > maximum) {
-        throw new Error('PPQ 题目未完整作答：' + item.id);
+        throw new Error('RTPS 驾驶感觉寻求题目未完整作答：' + item.id);
       }
       const value = item.reverse ? (maximum + 1 - raw) : raw;
       itemScores[item.id] = value;
       total += value;
-      if (!dimensions[item.dimension]) {
-        dimensions[item.dimension] = 0;
-        dimensionCounts[item.dimension] = 0;
-      }
-      dimensions[item.dimension] += value;
-      dimensionCounts[item.dimension] += 1;
-    });
-
-    const dimensionMeans = {};
-    Object.keys(dimensions).forEach(function (key) {
-      dimensionMeans[key] = roundTo(dimensions[key] / dimensionCounts[key], 4);
     });
 
     const itemCount = (items || []).length;
+    if (!itemCount) throw new Error('RTPS 驾驶感觉寻求题目为空。');
     return {
-      total: total,
-      mean: itemCount ? roundTo(total / itemCount, 4) : 0,
-      itemScores: itemScores,
-      dimensions: dimensions,
-      dimensionMeans: dimensionMeans
+      itemCount: itemCount,
+      mean: roundTo(total / itemCount, 4),
+      itemScores: itemScores
     };
   }
 
@@ -163,8 +150,7 @@
 
   /** 将 session 映射为 Supabase 表的一行（raw_session 保留完整原始数据）。 */
   function toSupabaseRow(session) {
-    const ppq = session.ppq || {};
-    const dimensions = ppq.dimensions || {};
+    const rtpsDss = session.rtpsDss || {};
     const summary = (session.bart && session.bart.summary) || {};
     const demographics = session.demographics || {};
 
@@ -180,11 +166,7 @@
       gender: demographics.gender || null,
       flight_hours_band: demographics.flightHours || null,
       consent_version: session.consent && session.consent.version,
-      ppq_total: ppq.total == null ? null : ppq.total,
-      ppq_self_efficacy: dimensions.selfEfficacy == null ? null : dimensions.selfEfficacy,
-      ppq_hope: dimensions.hope == null ? null : dimensions.hope,
-      ppq_resilience: dimensions.resilience == null ? null : dimensions.resilience,
-      ppq_optimism: dimensions.optimism == null ? null : dimensions.optimism,
+      rtps_dss_mean: rtpsDss.mean == null ? null : rtpsDss.mean,
       total_score: summary.totalScore == null ? null : summary.totalScore,
       mean_pumps: summary.meanPumps == null ? null : summary.meanPumps,
       adjusted_mean_pumps: summary.adjustedMeanPumps == null ? null : summary.adjustedMeanPumps,
@@ -202,7 +184,7 @@
     roundTo: roundTo,
     sampleUniformThreshold: sampleUniformThreshold,
     summarizeTrials: summarizeTrials,
-    scorePpq: scorePpq,
+    scoreRtpsDss: scoreRtpsDss,
     hasPlaceholderItems: hasPlaceholderItems,
     makeSubjectId: makeSubjectId,
     makeUuid: makeUuid,

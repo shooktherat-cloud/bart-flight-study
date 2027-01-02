@@ -1,4 +1,4 @@
--- 飞行学员心理资本 × BART 研究：V1.1（2026-12-27）Supabase 表结构
+-- 飞行学员驾驶感觉寻求 × BART 研究：V2.0（2027-01-02）Supabase 表结构
 --
 -- 用法：Supabase 控制台 -> SQL Editor -> New query -> 粘贴本文件 -> Run
 -- 说明：
@@ -10,6 +10,8 @@
 --   4) 旧版已弃用并删除；本文件不会创建它们：
 --      - bart_responses：旧版 V0.1（64 上限 / Weibull）；
 --      - bart_responses_v2：旧版 V1.0（128 上限 / 精确飞行小时 / 训练阶段）。
+--      说明：V2.0 起自变量改为 RTPS“（驾驶）感觉寻求”因子均分（7题、1–5分）；
+--      表名仍沿用 bart_responses_v3，但已不再包含 PPQ 字段。
 --   5) anon 角色只能 INSERT 到主表和逐轮表、只能执行阈值 RPC；不能读取任何表。
 
 create extension if not exists pgcrypto;
@@ -23,7 +25,7 @@ create table if not exists public.bart_responses_v3 (
 
   session_id text not null unique,
   subject_id text not null,
-  protocol_version text not null default 'V1.1-20261227',
+  protocol_version text not null default 'V2.0-20270102',
   app_version text,
   consent_version text,
 
@@ -37,11 +39,9 @@ create table if not exists public.bart_responses_v3 (
     flight_hours_band in ('0', '1-50', '51-100', '101-200', '201-500', '501-1000', '1001+', 'unknown')
   ),
 
-  ppq_total integer,
-  ppq_self_efficacy integer,
-  ppq_hope integer,
-  ppq_resilience integer,
-  ppq_optimism integer,
+  rtps_dss_mean double precision check (
+    rtps_dss_mean is null or (rtps_dss_mean >= 1 and rtps_dss_mean <= 5)
+  ),
 
   -- BART 汇总（只基于 30 个正式气球，不含练习）
   total_score integer,
@@ -58,7 +58,9 @@ create table if not exists public.bart_responses_v3 (
 );
 
 comment on table public.bart_responses_v3 is
-  'V1.1 匿名作答：PPQ连续总分、BART 30轮/上限32、阈值1–32均匀；年龄、性别、飞行小时区间';
+  'V2.0 匿名作答：RTPS（驾驶）感觉寻求7题均分（1–5）、BART 30轮/上限32、阈值1–32均匀；年龄、性别、飞行小时区间';
+comment on column public.bart_responses_v3.rtps_dss_mean is
+  'RTPS（驾驶）感觉寻求因子7题均分（原量表第8–14题；Likert 1–5；原文未报告反向题）';
 
 create index if not exists bart_responses_v3_subject_id_idx
   on public.bart_responses_v3 (subject_id);
@@ -140,7 +142,7 @@ create table if not exists public.bart_thresholds (
 );
 
 comment on table public.bart_thresholds is
-  'BART阈值审计（含历史版本；当前V1.1为每轮从1..32独立均匀抽取）';
+  'BART阈值审计（含历史版本；当前V2.0为每轮从1..32独立均匀抽取）';
 
 alter table public.bart_thresholds enable row level security;
 revoke all on table public.bart_thresholds from anon;
@@ -197,10 +199,10 @@ grant execute on function public.bart_draw_thresholds(text, text, integer, integ
 do $$
 begin
   if to_regclass('public.bart_responses') is not null then
-    execute 'comment on table public.bart_responses is ''已弃用的旧版 V0.1 表（64上限/Weibull），已清空，不参与 V1.1 分析''';
+    execute 'comment on table public.bart_responses is ''已弃用的旧版 V0.1 表（64上限/Weibull），已清空，不参与当前分析''';
   end if;
   if to_regclass('public.bart_responses_v2') is not null then
-    execute 'comment on table public.bart_responses_v2 is ''已弃用的旧版 V1.0 表（128上限/精确飞行小时/训练阶段），已清空，不参与 V1.1 分析''';
+    execute 'comment on table public.bart_responses_v2 is ''已弃用的旧版 V1.0 表（128上限/精确飞行小时/训练阶段），已清空，不参与当前分析''';
   end if;
 end $$;
 
